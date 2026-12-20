@@ -1,19 +1,33 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, shell } = require('electron');
 const path = require('path');
+
+// Vývojový režim: ELECTRON_START_URL=http://localhost:3000 (nastavuje skript electron-dev)
+const startUrl = process.env.ELECTRON_START_URL;
 
 function createWindow() {
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
+    icon: path.join(__dirname, 'assets', 'icon.ico'),
     webPreferences: {
-      nodeIntegration: true,
+      // Aplikace nepotřebuje přístup k Node.js, proto zůstává v bezpečném režimu
+      nodeIntegration: false,
+      contextIsolation: true,
     },
     autoHideMenuBar: true, // Schová horní lištu menu
   });
 
-  // Pro produkci se načte buildovaný HTML soubor
-  // Pro vývoj by se načítalo localhost:3000
-  win.loadFile(path.join(__dirname, 'build', 'index.html'));
+  if (startUrl) {
+    win.loadURL(startUrl);
+  } else {
+    win.loadFile(path.join(__dirname, 'build', 'index.html'));
+  }
+
+  // Odkazy z životopisu (LinkedIn, GitHub…) se otevřou ve výchozím prohlížeči, ne v aplikaci
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
 }
 
 app.whenReady().then(createWindow);

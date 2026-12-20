@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   Download, 
   Upload, 
@@ -18,7 +18,8 @@ import {
   Phone,
   Mail,
   MapPin,
-  Link2
+  Link2,
+  FilePlus
 } from 'lucide-react';
 
 const initialData = {
@@ -119,6 +120,37 @@ const initialData = {
   ]
 };
 
+const STORAGE_KEY = 'cv-generator-data';
+const THEME_STORAGE_KEY = 'cv-generator-theme';
+
+// Prázdný životopis pro tlačítko „Nový“ – vzhled (design) se zachová
+const createEmptyData = (design) => ({
+  personal: { firstName: '', lastName: '', title: '', email: '', phone: '', address: '', photo: '', summary: '' },
+  customLinks: [],
+  design: { ...initialData.design, ...design },
+  experience: [],
+  education: [],
+  skills: [],
+  courses: []
+});
+
+// Doplní chybějící části (např. ze starší verze uloženého JSON) výchozími hodnotami
+const mergeWithDefaults = (loaded) => ({
+  ...initialData,
+  ...loaded,
+  personal: { ...initialData.personal, ...(loaded.personal || {}) },
+  design: { ...initialData.design, ...(loaded.design || {}) }
+});
+
+const loadSavedData = () => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved ? mergeWithDefaults(JSON.parse(saved)) : initialData;
+  } catch {
+    return initialData;
+  }
+};
+
 const formatUrl = (url) => {
   if (!url) return '';
   return url.startsWith('http') ? url : `https://${url}`;
@@ -153,22 +185,50 @@ const Input = ({ label, name, value, onChange, type = "text", component = "input
 );
 
 export default function App() {
-  const [data, setData] = useState(initialData);
-  const [theme, setTheme] = useState('modern');
+  const [data, setData] = useState(loadSavedData);
+  const [theme, setTheme] = useState(() => localStorage.getItem(THEME_STORAGE_KEY) || 'modern');
+  const [saveWarning, setSaveWarning] = useState(false);
   const [activeTab, setActiveTab] = useState('personal'); 
   const [isGenerating, setIsGenerating] = useState(false);
   const [showGuides, setShowGuides] = useState(true); 
   const fileInputRef = useRef(null);
 
-  const handlePersonalChange = (e) => setData({ ...data, personal: { ...data.personal, [e.target.name]: e.target.value } });
-  const handleDesignChange = (field, value) => setData({ ...data, design: { ...data.design, [field]: value } });
-  const handleArrayChange = (category, index, field, value) => {
-    const newData = { ...data };
-    newData[category][index][field] = value;
-    setData(newData);
+  // Automatické ukládání rozpracovaného životopisu do prohlížeče
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        setSaveWarning(false);
+      } catch {
+        // Úložiště je plné (typicky kvůli velké fotce)
+        setSaveWarning(true);
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [data]);
+
+  useEffect(() => {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  }, [theme]);
+
+  const handleNewResume = () => {
+    if (window.confirm('Opravdu začít nový prázdný životopis? Aktuální údaje se smažou (vzhled zůstane). Pokud je chcete zachovat, nejdřív je uložte tlačítkem „Uložit JSON“.')) {
+      setData(prev => createEmptyData(prev.design));
+    }
   };
-  const addArrayItem = (category, emptyItem) => setData({ ...data, [category]: [...data[category], { id: Date.now(), ...emptyItem }] });
-  const removeArrayItem = (category, id) => setData({ ...data, [category]: data[category].filter(item => item.id !== id) });
+
+  const handlePersonalChange = (e) => {
+    const { name, value } = e.target;
+    setData(prev => ({ ...prev, personal: { ...prev.personal, [name]: value } }));
+  };
+  const handleDesignChange = (field, value) => setData(prev => ({ ...prev, design: { ...prev.design, [field]: value } }));
+  // Pole se kopírují, aby se neměnil původní stav (přímá mutace způsobovala chyby při překreslování)
+  const handleArrayChange = (category, index, field, value) => setData(prev => ({
+    ...prev,
+    [category]: prev[category].map((item, i) => (i === index ? { ...item, [field]: value } : item))
+  }));
+  const addArrayItem = (category, emptyItem) => setData(prev => ({ ...prev, [category]: [...prev[category], { id: Date.now(), ...emptyItem }] }));
+  const removeArrayItem = (category, id) => setData(prev => ({ ...prev, [category]: prev[category].filter(item => item.id !== id) }));
 
   const addNestedItem = (category, index, nestedField, emptyItem) => {
     setData(prev => {
@@ -227,11 +287,7 @@ export default function App() {
     reader.onload = (event) => {
       try {
         const importedData = JSON.parse(event.target.result);
-        setData({
-          ...initialData,
-          ...importedData,
-          design: { ...initialData.design, ...(importedData.design || {}) }
-        });
+        setData(mergeWithDefaults(importedData));
       } catch (err) {
         alert('Chyba při čtení souboru. Ujistěte se, že jde o platný JSON soubor z této aplikace.');
       }
@@ -244,29 +300,23 @@ export default function App() {
     const file = e.target.files[0];
     if (file) {
       const reader = new FileReader();
-      reader.onload = (event) => setData({ ...data, personal: { ...data.personal, photo: event.target.result } });
+      reader.onload = (event) => setData(prev => ({ ...prev, personal: { ...prev.personal, photo: event.target.result } }));
       reader.readAsDataURL(file);
     }
   };
 
-  const handleRemovePhoto = () => setData({ ...data, personal: { ...data.personal, photo: '' } });
+  const handleRemovePhoto = () => setData(prev => ({ ...prev, personal: { ...prev.personal, photo: '' } }));
 
   const handleGeneratePDF = async () => {
     setIsGenerating(true);
+    let wrapper = null;
     try {
-      if (!window.html2pdf) {
-        await new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
-          script.onload = resolve;
-          script.onerror = reject;
-          document.head.appendChild(script);
-        });
-      }
+      // Knihovna je součástí aplikace a načítá se až při prvním exportu, funguje i bez internetu
+      const { default: html2pdf } = await import('html2pdf.js');
 
       const element = document.getElementById('resume-preview');
       
-      const wrapper = document.createElement('div');
+      wrapper = document.createElement('div');
       wrapper.style.position = 'absolute';
       wrapper.style.top = '0px';
       wrapper.style.left = '0px';
@@ -334,14 +384,13 @@ export default function App() {
         pagebreak:    { mode: ['css', 'legacy'], avoid: ['.avoid-break'] }
       };
 
-      await window.html2pdf().set(opt).from(clone).save();
-
-      document.body.removeChild(wrapper);
+      await html2pdf().set(opt).from(clone).save();
 
     } catch (error) {
       console.error('Chyba při generování PDF:', error);
       alert('Došlo k chybě při generování PDF souboru. Zkuste to prosím znovu.');
     } finally {
+      if (wrapper && wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
       setIsGenerating(false);
     }
   };
@@ -500,6 +549,9 @@ export default function App() {
             </select>
           </div>
 
+          <button onClick={handleNewResume} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title="Začít nový prázdný životopis">
+            <FilePlus size={16} /> <span className="hidden sm:inline">Nový</span>
+          </button>
           <input type="file" accept=".json" ref={fileInputRef} onChange={importData} className="hidden" />
           <button onClick={() => fileInputRef.current.click()} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title="Nahrát uložená data">
             <Upload size={16} /> <span className="hidden sm:inline">Nahrát JSON</span>
@@ -514,6 +566,11 @@ export default function App() {
         </div>
       </header>
 
+      {saveWarning && (
+        <div className="bg-amber-100 border-b border-amber-300 text-amber-800 text-sm px-4 py-2">
+          Automatické uložení se nepovedlo – úložiště je plné (nejspíš kvůli velké fotce). Zmenšete fotku, nebo si data ukládejte tlačítkem „Uložit JSON“.
+        </div>
+      )}
       <main className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
         <section className="w-full lg:w-[450px] bg-white border-r border-gray-200 overflow-y-auto flex flex-col z-0 lg:h-[calc(100vh-73px)]">
           <div className="flex flex-wrap gap-2 bg-gray-50 border-b p-3 sticky top-0 z-10 shadow-sm">
