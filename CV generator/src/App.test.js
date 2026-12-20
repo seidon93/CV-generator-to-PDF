@@ -37,3 +37,16 @@ test('tlačítko Nový vyprázdní životopis', () => {
   fireEvent.click(screen.getByText('Nový'));
   expect(screen.queryByDisplayValue('Jan')).not.toBeInTheDocument();
 });
+
+test('import textového životopisu vyplní sekce', async () => {
+  jest.useRealTimers();
+  render(<App />);
+  fireEvent.click(screen.getByText('Importovat'));
+  const cv = 'Eva Malá\nGrafička\neva@mala.cz\n\nPracovní zkušenosti\nGrafička\nStudio Lux s.r.o.\n2019 – současnost\n\nDovednosti\nFigma, Photoshop';
+  const file = new File([cv], 'cv.txt', { type: 'text/plain' });
+  fireEvent.change(screen.getByTestId('import-file-input'), { target: { files: [file] } });
+  fireEvent.click(await screen.findByText('Použít údaje'));
+  expect(screen.getByDisplayValue('Eva')).toBeInTheDocument();
+  expect(screen.getByDisplayValue('Malá')).toBeInTheDocument();
+  expect(screen.queryByDisplayValue('Jan')).not.toBeInTheDocument();
+});

@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import ImportDialog from './import/ImportDialog';
 import { 
   Download, 
   Upload, 
@@ -191,7 +192,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('personal'); 
   const [isGenerating, setIsGenerating] = useState(false);
   const [showGuides, setShowGuides] = useState(true); 
-  const fileInputRef = useRef(null);
+  const [showImport, setShowImport] = useState(false);
 
   // Automatické ukládání rozpracovaného životopisu do prohlížeče
   useEffect(() => {
@@ -280,20 +281,17 @@ export default function App() {
     linkElement.click();
   };
 
-  const importData = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const importedData = JSON.parse(event.target.result);
-        setData(mergeWithDefaults(importedData));
-      } catch (err) {
-        alert('Chyba při čtení souboru. Ujistěte se, že jde o platný JSON soubor z této aplikace.');
-      }
-    };
-    reader.readAsText(file);
-    if (fileInputRef.current) fileInputRef.current.value = '';
+  const handleApplyImport = (result) => {
+    if (result.method === 'json') {
+      setData(mergeWithDefaults(result.data));
+    } else {
+      // Nahradí obsah životopisu rozpoznanými údaji, vzhled zůstane
+      setData(prev => {
+        const empty = createEmptyData(prev.design);
+        return { ...empty, ...result.data, personal: { ...empty.personal, ...result.data.personal }, design: prev.design };
+      });
+    }
+    setShowImport(false);
   };
 
   const handlePhotoUpload = (e) => {
@@ -552,9 +550,8 @@ export default function App() {
           <button onClick={handleNewResume} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title="Začít nový prázdný životopis">
             <FilePlus size={16} /> <span className="hidden sm:inline">Nový</span>
           </button>
-          <input type="file" accept=".json" ref={fileInputRef} onChange={importData} className="hidden" />
-          <button onClick={() => fileInputRef.current.click()} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title="Nahrát uložená data">
-            <Upload size={16} /> <span className="hidden sm:inline">Nahrát JSON</span>
+          <button onClick={() => setShowImport(true)} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title="Importovat hotový životopis (PDF, Word, TXT) nebo uložená data (JSON)">
+            <Upload size={16} /> <span className="hidden sm:inline">Importovat</span>
           </button>
           <button onClick={exportData} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title="Uložit data pro pozdější úpravy">
             <Save size={16} /> <span className="hidden sm:inline">Uložit JSON</span>
@@ -566,6 +563,7 @@ export default function App() {
         </div>
       </header>
 
+      {showImport && <ImportDialog onClose={() => setShowImport(false)} onApply={handleApplyImport} />}
       {saveWarning && (
         <div className="bg-amber-100 border-b border-amber-300 text-amber-800 text-sm px-4 py-2">
           Automatické uložení se nepovedlo – úložiště je plné (nejspíš kvůli velké fotce). Zmenšete fotku, nebo si data ukládejte tlačítkem „Uložit JSON“.
