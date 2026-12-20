@@ -24,7 +24,9 @@ Postaveno na **React 19**, **Tailwind CSS** a **Electron** (desktopová verze pr
 - **Nový životopis**: tlačítko **Nový** vyprázdní údaje a ponechá nastavený vzhled.
 - **Import hotového životopisu**: nahrajete CV jako PDF, Word (.docx) nebo text (.txt) v jakémkoli jazyce. Aplikace pozná formát souboru i jazyk a sama roztřídí údaje do sekcí (osobní údaje, odkazy, profil, zkušenosti, vzdělání, dovednosti a jazyky, kurzy). Před použitím ukáže přehled, co našla.
   - **Offline** (výchozí): rozpozná nadpisy sekcí v češtině, slovenštině, angličtině, němčině, polštině, francouzštině, španělštině a italštině, data v různých formátech (`05/2020`, `květen 2020`, `Jan 2021 – Present`, `seit 04/2020`…) a úrovně dovedností (`C1`, `80 %`, `pokročilý`, `fluent`…). Nic se neodesílá mimo počítač.
+  - Toleruje chybějící diakritiku a běžné překlepy (`Pracovni zkusenosit`, `EXPERIANCE`, `Febuary`, `soucastnost`), ozdobné oddělovače (`-----`, `=====`), poznámky v nadpisech (`PROJECTS (OPTIONAL)`) i vyplňovací šablony s hranatými závorkami.
   - **AI (Claude)**: volitelně přes vlastní Anthropic API klíč. Zvládne jakékoli rozložení i naskenované PDF. Obsah CV se při tom odešle společnosti Anthropic. Když AI selže, použije se offline rozpoznání.
+- **Jazyk aplikace**: v horní liště je přepínač s vlaječkami (🇨🇿 CZ, 🇬🇧 EN, 🇸🇰 SK, 🇩🇪 DE, 🇵🇱 PL). Podle zvoleného jazyka se přeloží celé rozhraní i nadpisy v náhledu a v PDF (např. *Adresa* → *Address*, *Současnost* → *Present*). Volba se zapamatuje.
 - **Uložení a načtení dat**: celý životopis jde uložit do souboru JSON a později ho načíst přes **Importovat** a pokračovat v úpravách.
 - **Funguje offline**: export do PDF nepotřebuje připojení k internetu.
 
@@ -95,6 +97,8 @@ npm test
 CV generator/
 ├── main.js            # vstupní bod Electronu (desktopové okno)
 ├── src/App.js         # celá aplikace: formulář, šablony, export PDF
+├── src/i18n.js        # překlady rozhraní (CZ, EN, SK, DE, PL)
+├── src/LanguageSwitcher.js  # přepínač jazyka s vlaječkami
 ├── src/import/        # import CV: čtení souborů, rozpoznání jazyka a sekcí, AI režim, importní okno
 ├── public/            # HTML šablona a ikony
 ├── assets/icon.ico    # ikona aplikace pro instalátor

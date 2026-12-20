@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import LanguageSwitcher from './LanguageSwitcher';
+import { makeT, isPresent, LANGUAGES } from './i18n';
 import ImportDialog from './import/ImportDialog';
 import { 
   Download, 
@@ -123,6 +125,11 @@ const initialData = {
 
 const STORAGE_KEY = 'cv-generator-data';
 const THEME_STORAGE_KEY = 'cv-generator-theme';
+const UI_LANG_STORAGE_KEY = 'cv-generator-ui-lang';
+const loadUiLang = () => {
+  const saved = localStorage.getItem(UI_LANG_STORAGE_KEY);
+  return LANGUAGES.some((l) => l.code === saved) ? saved : 'cs';
+};
 
 // Prázdný životopis pro tlačítko „Nový“ – vzhled (design) se zachová
 const createEmptyData = (design) => ({
@@ -193,6 +200,16 @@ export default function App() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [showGuides, setShowGuides] = useState(true); 
   const [showImport, setShowImport] = useState(false);
+  const [lang, setLang] = useState(loadUiLang);
+  const t = useMemo(() => makeT(lang), [lang]);
+  // „Současnost“ uložené v datech se v náhledu zobrazí v jazyce aplikace
+  const showEnd = (value) => (isPresent(value) ? t('Současnost') : value);
+
+  useEffect(() => {
+    localStorage.setItem(UI_LANG_STORAGE_KEY, lang);
+    document.documentElement.lang = lang;
+    document.title = t('CV Generátor');
+  }, [lang, t]);
 
   // Automatické ukládání rozpracovaného životopisu do prohlížeče
   useEffect(() => {
@@ -213,7 +230,7 @@ export default function App() {
   }, [theme]);
 
   const handleNewResume = () => {
-    if (window.confirm('Opravdu začít nový prázdný životopis? Aktuální údaje se smažou (vzhled zůstane). Pokud je chcete zachovat, nejdřív je uložte tlačítkem „Uložit JSON“.')) {
+    if (window.confirm(t('Opravdu začít nový prázdný životopis? Aktuální údaje se smažou (vzhled zůstane). Pokud je chcete zachovat, nejdřív je uložte tlačítkem „Uložit JSON“.'))) {
       setData(prev => createEmptyData(prev.design));
     }
   };
@@ -422,7 +439,7 @@ export default function App() {
     
     return (
       <div className={`overflow-hidden border-[3px] shadow-sm relative ${shapeClass} ${className}`} style={{ borderColor: data.design.accentColor, backgroundColor: '#f3f4f6' }}>
-        <img src={data.personal.photo} alt="Profil" className="w-full h-full object-cover absolute top-0 left-0" style={{ objectPosition: `${posX}% ${posY}%`, transform: `scale(${zoom / 100})` }} />
+        <img src={data.personal.photo} alt={t('Profil')} className="w-full h-full object-cover absolute top-0 left-0" style={{ objectPosition: `${posX}% ${posY}%`, transform: `scale(${zoom / 100})` }} />
       </div>
     );
   };
@@ -520,13 +537,16 @@ export default function App() {
       <header className="bg-white shadow-sm p-4 flex flex-wrap justify-between items-center z-10 sticky top-0">
         <div className="flex items-center space-x-2 text-xl font-bold text-gray-800">
           <FileText className="text-blue-600" />
-          <span>CV Generátor</span>
+          <span>{t('CV Generátor')}</span>
+          <div className="pl-2 text-base font-normal">
+            <LanguageSwitcher lang={lang} onChange={setLang} label={t('Jazyk aplikace')} />
+          </div>
         </div>
         
         <div className="flex flex-wrap items-center gap-3 mt-4 sm:mt-0">
           <label className="hidden sm:flex items-center space-x-2 bg-gray-100 px-3 py-2 rounded-md border shadow-sm cursor-pointer hover:bg-gray-200 transition-colors">
             <input type="checkbox" checked={showGuides} onChange={(e) => setShowGuides(e.target.checked)} className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4" />
-            <span className="text-sm font-medium text-gray-700">Vodítka stránek</span>
+            <span className="text-sm font-medium text-gray-700">{t('Vodítka stránek')}</span>
           </label>
 
           <div className="flex items-center space-x-2 bg-gray-100 p-1 rounded-lg border shadow-sm">
@@ -536,49 +556,49 @@ export default function App() {
               onChange={(e) => setTheme(e.target.value)}
               className="bg-transparent border-none text-sm font-bold text-blue-700 focus:ring-0 cursor-pointer pr-8"
             >
-              <option value="modern">Moderní (Sloupcový)</option>
-              <option value="classic">Klasický</option>
-              <option value="minimal">Minimalistický</option>
-              <option value="elegant">Elegantní (Dvousloupcový detail)</option>
-              <option value="creative">Kreativní (Hlavička)</option>
-              <option value="iconic">S ikonami (Iconic)</option>
-              <option value="technical">Technický (Dvousloupcový)</option>
-              <option value="creative-iconic">Kreativní s ikonami (Hybrid)</option>
+              <option value="modern">{t('Moderní (Sloupcový)')}</option>
+              <option value="classic">{t('Klasický')}</option>
+              <option value="minimal">{t('Minimalistický')}</option>
+              <option value="elegant">{t('Elegantní (Dvousloupcový detail)')}</option>
+              <option value="creative">{t('Kreativní (Hlavička)')}</option>
+              <option value="iconic">{t('S ikonami (Iconic)')}</option>
+              <option value="technical">{t('Technický (Dvousloupcový)')}</option>
+              <option value="creative-iconic">{t('Kreativní s ikonami (Hybrid)')}</option>
             </select>
           </div>
 
-          <button onClick={handleNewResume} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title="Začít nový prázdný životopis">
-            <FilePlus size={16} /> <span className="hidden sm:inline">Nový</span>
+          <button onClick={handleNewResume} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title={t('Začít nový prázdný životopis')}>
+            <FilePlus size={16} /> <span className="hidden sm:inline">{t('Nový')}</span>
           </button>
-          <button onClick={() => setShowImport(true)} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title="Importovat hotový životopis (PDF, Word, TXT) nebo uložená data (JSON)">
-            <Upload size={16} /> <span className="hidden sm:inline">Importovat</span>
+          <button onClick={() => setShowImport(true)} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title={t('Importovat hotový životopis (PDF, Word, TXT) nebo uložená data (JSON)')}>
+            <Upload size={16} /> <span className="hidden sm:inline">{t('Importovat')}</span>
           </button>
-          <button onClick={exportData} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title="Uložit data pro pozdější úpravy">
-            <Save size={16} /> <span className="hidden sm:inline">Uložit JSON</span>
+          <button onClick={exportData} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title={t('Uložit data pro pozdější úpravy')}>
+            <Save size={16} /> <span className="hidden sm:inline">{t('Uložit JSON')}</span>
           </button>
           <button onClick={handleGeneratePDF} disabled={isGenerating} className={`flex items-center space-x-2 px-4 py-2 rounded-md text-sm font-medium transition-colors shadow-sm text-white ${isGenerating ? 'bg-blue-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'}`}>
             {isGenerating ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-            <span>{isGenerating ? 'Generuji PDF...' : 'Stáhnout PDF'}</span>
+            <span>{isGenerating ? t('Generuji PDF...') : t('Stáhnout PDF')}</span>
           </button>
         </div>
       </header>
 
-      {showImport && <ImportDialog onClose={() => setShowImport(false)} onApply={handleApplyImport} />}
+      {showImport && <ImportDialog t={t} onClose={() => setShowImport(false)} onApply={handleApplyImport} />}
       {saveWarning && (
         <div className="bg-amber-100 border-b border-amber-300 text-amber-800 text-sm px-4 py-2">
-          Automatické uložení se nepovedlo – úložiště je plné (nejspíš kvůli velké fotce). Zmenšete fotku, nebo si data ukládejte tlačítkem „Uložit JSON“.
+          {t('Automatické uložení se nepovedlo – úložiště je plné (nejspíš kvůli velké fotce). Zmenšete fotku, nebo si data ukládejte tlačítkem „Uložit JSON“.')}
         </div>
       )}
       <main className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
         <section className="w-full lg:w-[450px] bg-white border-r border-gray-200 overflow-y-auto flex flex-col z-0 lg:h-[calc(100vh-73px)]">
           <div className="flex flex-wrap gap-2 bg-gray-50 border-b p-3 sticky top-0 z-10 shadow-sm">
             {[
-              { id: 'design', icon: Palette, label: 'Vzhled' },
-              { id: 'personal', icon: User, label: 'Osobní' },
-              { id: 'experience', icon: Briefcase, label: 'Zkušenosti' },
-              { id: 'education', icon: GraduationCap, label: 'Vzdělání' },
-              { id: 'courses', icon: BookOpen, label: 'Kurzy' },
-              { id: 'skills', icon: Wrench, label: 'Dovednosti' }
+              { id: 'design', icon: Palette, label: t('Vzhled') },
+              { id: 'personal', icon: User, label: t('Osobní') },
+              { id: 'experience', icon: Briefcase, label: t('Zkušenosti') },
+              { id: 'education', icon: GraduationCap, label: t('Vzdělání') },
+              { id: 'courses', icon: BookOpen, label: t('Kurzy') },
+              { id: 'skills', icon: Wrench, label: t('Dovednosti') }
             ].map(tab => (
               <button
                 key={tab.id}
@@ -596,57 +616,57 @@ export default function App() {
           <div className="p-6">
             {activeTab === 'design' && (
               <div className="space-y-6 animate-in fade-in">
-                <h2 className="text-xl font-bold text-gray-800 border-b pb-2 mb-4">Vzhled a Formátování</h2>
+                <h2 className="text-xl font-bold text-gray-800 border-b pb-2 mb-4">{t('Vzhled a Formátování')}</h2>
                 
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Typ písma (Font)</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('Typ písma (Font)')}</label>
                     <select
                       value={data.design.fontFamily}
                       onChange={(e) => handleDesignChange('fontFamily', e.target.value)}
                       className="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500"
                     >
-                      <option value='"Inter", "Segoe UI", Arial, sans-serif'>Moderní bezpatkové (Arial, Inter)</option>
-                      <option value='"Merriweather", "Times New Roman", Times, serif'>Klasické patkové (Times New Roman)</option>
-                      <option value='"Courier New", Courier, monospace'>Strojopis (Courier New)</option>
-                      <option value='"Tahoma", Geneva, sans-serif'>Technické (Tahoma)</option>
+                      <option value='"Inter", "Segoe UI", Arial, sans-serif'>{t('Moderní bezpatkové (Arial, Inter)')}</option>
+                      <option value='"Merriweather", "Times New Roman", Times, serif'>{t('Klasické patkové (Times New Roman)')}</option>
+                      <option value='"Courier New", Courier, monospace'>{t('Strojopis (Courier New)')}</option>
+                      <option value='"Tahoma", Geneva, sans-serif'>{t('Technické (Tahoma)')}</option>
                     </select>
                   </div>
 
                   <div>
                     <div className="flex justify-between items-center mb-1">
-                      <label className="block text-sm font-medium text-gray-700">Velikost písma</label>
+                      <label className="block text-sm font-medium text-gray-700">{t('Velikost písma')}</label>
                       <span className="text-xs font-bold text-blue-600 bg-blue-100 px-2 py-1 rounded">{data.design.fontSize} px</span>
                     </div>
                     <input type="range" min="10" max="20" step="1" value={data.design.fontSize} onChange={(e) => handleDesignChange('fontSize', parseInt(e.target.value))} className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer" />
                   </div>
 
                   <div className="pt-4 border-t border-gray-200">
-                    <h3 className="text-sm font-bold text-gray-700 mb-3">Barvy</h3>
+                    <h3 className="text-sm font-bold text-gray-700 mb-3">{t('Barvy')}</h3>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Běžný text</label>
+                        <label className="block text-xs text-gray-500 mb-1">{t('Běžný text')}</label>
                         <div className="flex items-center space-x-2">
                           <input type="color" value={data.design.textColor} onChange={(e) => handleDesignChange('textColor', e.target.value)} className="h-8 w-10 p-0 border-0 rounded cursor-pointer" />
                           <span className="text-xs uppercase text-gray-500">{data.design.textColor}</span>
                         </div>
                       </div>
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Nadpisy sekcí</label>
+                        <label className="block text-xs text-gray-500 mb-1">{t('Nadpisy sekcí')}</label>
                         <div className="flex items-center space-x-2">
                           <input type="color" value={data.design.headingColor} onChange={(e) => handleDesignChange('headingColor', e.target.value)} className="h-8 w-10 p-0 border-0 rounded cursor-pointer" />
                           <span className="text-xs uppercase text-gray-500">{data.design.headingColor}</span>
                         </div>
                       </div>
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Akcenty (linky, data)</label>
+                        <label className="block text-xs text-gray-500 mb-1">{t('Akcenty (linky, data)')}</label>
                         <div className="flex items-center space-x-2">
                           <input type="color" value={data.design.accentColor} onChange={(e) => handleDesignChange('accentColor', e.target.value)} className="h-8 w-10 p-0 border-0 rounded cursor-pointer" />
                           <span className="text-xs uppercase text-gray-500">{data.design.accentColor}</span>
                         </div>
                       </div>
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Panel (některé šablony)</label>
+                        <label className="block text-xs text-gray-500 mb-1">{t('Panel (některé šablony)')}</label>
                         <div className="flex items-center space-x-2">
                           <input type="color" value={data.design.sidebarColor} onChange={(e) => handleDesignChange('sidebarColor', e.target.value)} className="h-8 w-10 p-0 border-0 rounded cursor-pointer" />
                           <span className="text-xs uppercase text-gray-500">{data.design.sidebarColor}</span>
@@ -656,34 +676,34 @@ export default function App() {
                   </div>
 
                   <div className="pt-4 border-t border-gray-200">
-                    <h3 className="text-sm font-bold text-gray-700 mb-3">Rozvržení</h3>
+                    <h3 className="text-sm font-bold text-gray-700 mb-3">{t('Rozvržení')}</h3>
                     <div className="space-y-4">
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Styl zobrazení dovedností</label>
+                        <label className="block text-xs text-gray-500 mb-1">{t('Styl zobrazení dovedností')}</label>
                         <select
                           value={data.design.skillsLayout || 'progress'}
                           onChange={(e) => handleDesignChange('skillsLayout', e.target.value)}
                           className="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 text-sm"
                         >
-                          <option value="progress">Grafický (Progress bary)</option>
-                          <option value="dots">Bodový (Tečky 1-5)</option>
-                          <option value="bubbles">Bubliny</option>
-                          <option value="list">Odrážkový seznam</option>
-                          <option value="grid">Mřížka (Dva sloupce)</option>
-                          <option value="inline">V jednom řádku (text)</option>
+                          <option value="progress">{t('Grafický (Progress bary)')}</option>
+                          <option value="dots">{t('Bodový (Tečky 1-5)')}</option>
+                          <option value="bubbles">{t('Bubliny')}</option>
+                          <option value="list">{t('Odrážkový seznam')}</option>
+                          <option value="grid">{t('Mřížka (Dva sloupce)')}</option>
+                          <option value="inline">{t('V jednom řádku (text)')}</option>
                         </select>
                       </div>
                       
                       {(theme === 'modern' || theme === 'technical') && (
                         <div>
-                          <label className="block text-xs text-gray-500 mb-1">Pozice postranního panelu</label>
+                          <label className="block text-xs text-gray-500 mb-1">{t('Pozice postranního panelu')}</label>
                           <select
                             value={data.design.modernSidebarPosition || 'left'}
                             onChange={(e) => handleDesignChange('modernSidebarPosition', e.target.value)}
                             className="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 text-sm"
                           >
-                            <option value="left">Vlevo</option>
-                            <option value="right">Vpravo</option>
+                            <option value="left">{t('Vlevo')}</option>
+                            <option value="right">{t('Vpravo')}</option>
                           </select>
                         </div>
                       )}
@@ -696,21 +716,21 @@ export default function App() {
 
             {activeTab === 'personal' && (
               <div className="space-y-4 animate-in fade-in">
-                <h2 className="text-xl font-bold text-gray-800 border-b pb-2 mb-4">Osobní údaje</h2>
+                <h2 className="text-xl font-bold text-gray-800 border-b pb-2 mb-4">{t('Osobní údaje')}</h2>
                 
                 <div className="mb-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
-                  <label className="block text-sm font-medium text-gray-700 mb-3">Fotografie (volitelné)</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-3">{t('Fotografie (volitelné)')}</label>
                   <div className="flex items-center space-x-4">
                     {data.personal.photo ? (
                       <>
                         <div className="w-16 h-16 shrink-0 rounded-full overflow-hidden border border-gray-300 shadow-sm relative">
-                          <img src={data.personal.photo} alt="Náhled" className="w-full h-full object-cover" style={{ objectPosition: `${data.design.photoPosX !== undefined ? data.design.photoPosX : 50}% ${data.design.photoPosY !== undefined ? data.design.photoPosY : 50}%`, transform: `scale(${(data.design.photoZoom || 100) / 100})` }} />
+                          <img src={data.personal.photo} alt={t('Náhled')} className="w-full h-full object-cover" style={{ objectPosition: `${data.design.photoPosX !== undefined ? data.design.photoPosX : 50}% ${data.design.photoPosY !== undefined ? data.design.photoPosY : 50}%`, transform: `scale(${(data.design.photoZoom || 100) / 100})` }} />
                         </div>
-                        <button onClick={handleRemovePhoto} className="text-red-500 text-sm hover:underline flex items-center"><Trash2 size={14} className="mr-1"/> Odstranit foto</button>
+                        <button onClick={handleRemovePhoto} className="text-red-500 text-sm hover:underline flex items-center"><Trash2 size={14} className="mr-1"/> {t('Odstranit foto')}</button>
                       </>
                     ) : (
                       <label className="flex items-center justify-center px-4 py-2 bg-white border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors">
-                        <ImageIcon size={16} className="mr-2 text-gray-500" /> Nahrát fotografii
+                        <ImageIcon size={16} className="mr-2 text-gray-500" /> {t('Nahrát fotografii')}
                         <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
                       </label>
                     )}
@@ -719,23 +739,23 @@ export default function App() {
                   {data.personal.photo && (
                     <div className="mt-4 pt-3 border-t border-gray-200 grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Tvar zobrazení</label>
+                        <label className="block text-xs text-gray-500 mb-1">{t('Tvar zobrazení')}</label>
                         <select value={data.design.photoShape || 'circle'} onChange={(e) => handleDesignChange('photoShape', e.target.value)} className="w-full p-2 border border-gray-300 rounded-md focus:ring-blue-500 text-sm">
-                          <option value="circle">Kruh</option>
-                          <option value="square">Čtverec (zaoblený)</option>
-                          <option value="rectangle">Obdélník (portrét)</option>
+                          <option value="circle">{t('Kruh')}</option>
+                          <option value="square">{t('Čtverec (zaoblený)')}</option>
+                          <option value="rectangle">{t('Obdélník (portrét)')}</option>
                         </select>
                       </div>
                       <div>
-                        <div className="flex justify-between items-center mb-1"><label className="block text-xs text-gray-500">Přiblížení (Zoom)</label></div>
+                        <div className="flex justify-between items-center mb-1"><label className="block text-xs text-gray-500">{t('Přiblížení (Zoom)')}</label></div>
                         <input type="range" min="100" max="250" step="5" value={data.design.photoZoom || 100} onChange={(e) => handleDesignChange('photoZoom', parseInt(e.target.value))} className="w-full h-2 mt-2 bg-gray-200 rounded-lg appearance-none cursor-pointer" />
                       </div>
                       <div>
-                        <div className="flex justify-between items-center mb-1"><label className="block text-xs text-gray-500">Horizontálně</label></div>
+                        <div className="flex justify-between items-center mb-1"><label className="block text-xs text-gray-500">{t('Horizontálně')}</label></div>
                         <input type="range" min="0" max="100" step="1" value={data.design.photoPosX !== undefined ? data.design.photoPosX : 50} onChange={(e) => handleDesignChange('photoPosX', parseInt(e.target.value))} className="w-full h-2 mt-2 bg-gray-200 rounded-lg appearance-none cursor-pointer" />
                       </div>
                       <div>
-                        <div className="flex justify-between items-center mb-1"><label className="block text-xs text-gray-500">Vertikálně</label></div>
+                        <div className="flex justify-between items-center mb-1"><label className="block text-xs text-gray-500">{t('Vertikálně')}</label></div>
                         <input type="range" min="0" max="100" step="1" value={data.design.photoPosY !== undefined ? data.design.photoPosY : 50} onChange={(e) => handleDesignChange('photoPosY', parseInt(e.target.value))} className="w-full h-2 mt-2 bg-gray-200 rounded-lg appearance-none cursor-pointer" />
                       </div>
                     </div>
@@ -743,20 +763,20 @@ export default function App() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <Input label="Jméno" name="firstName" value={data.personal.firstName} onChange={handlePersonalChange} />
-                  <Input label="Příjmení" name="lastName" value={data.personal.lastName} onChange={handlePersonalChange} />
+                  <Input label={t('Jméno')} name="firstName" value={data.personal.firstName} onChange={handlePersonalChange} />
+                  <Input label={t('Příjmení')} name="lastName" value={data.personal.lastName} onChange={handlePersonalChange} />
                 </div>
-                <Input label="Pracovní pozice" name="title" value={data.personal.title} onChange={handlePersonalChange} />
+                <Input label={t('Pracovní pozice')} name="title" value={data.personal.title} onChange={handlePersonalChange} />
                 <div className="grid grid-cols-2 gap-4">
-                  <Input label="Email" name="email" value={data.personal.email} onChange={handlePersonalChange} type="email" />
-                  <Input label="Telefon" name="phone" value={data.personal.phone} onChange={handlePersonalChange} />
+                  <Input label={t('Email')} name="email" value={data.personal.email} onChange={handlePersonalChange} type="email" />
+                  <Input label={t('Telefon')} name="phone" value={data.personal.phone} onChange={handlePersonalChange} />
                 </div>
-                <Input label="Adresa" name="address" value={data.personal.address} onChange={handlePersonalChange} />
+                <Input label={t('Adresa')} name="address" value={data.personal.address} onChange={handlePersonalChange} />
                 
                 <div className="pt-4 border-t mt-4 mb-6">
                   <div className="flex justify-between items-center mb-3">
-                    <h3 className="text-sm font-bold text-gray-800">Vlastní odkazy</h3>
-                    <button onClick={() => addArrayItem('customLinks', { label: '', url: '', color: data.design.accentColor })} className="p-1 bg-green-100 text-green-700 rounded hover:bg-green-200" title="Přidat odkaz"><Plus size={16}/></button>
+                    <h3 className="text-sm font-bold text-gray-800">{t('Vlastní odkazy')}</h3>
+                    <button onClick={() => addArrayItem('customLinks', { label: '', url: '', color: data.design.accentColor })} className="p-1 bg-green-100 text-green-700 rounded hover:bg-green-200" title={t('Přidat odkaz')}><Plus size={16}/></button>
                   </div>
                   <div className="space-y-3">
                     {data.customLinks?.map((link, index) => (
@@ -764,15 +784,15 @@ export default function App() {
                         <button onClick={() => removeArrayItem('customLinks', link.id)} className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 size={16}/></button>
                         <div className="grid grid-cols-12 gap-3 items-end pr-6">
                           <div className="col-span-5">
-                            <label className="text-xs text-gray-500 mb-1 block">Zobrazený text</label>
-                            <input type="text" value={link.label} onChange={(e) => handleArrayChange('customLinks', index, 'label', e.target.value)} className="w-full p-1.5 border border-gray-300 rounded focus:ring-blue-500 focus:border-blue-500 text-sm" placeholder="např. GitHub" />
+                            <label className="text-xs text-gray-500 mb-1 block">{t('Zobrazený text')}</label>
+                            <input type="text" value={link.label} onChange={(e) => handleArrayChange('customLinks', index, 'label', e.target.value)} className="w-full p-1.5 border border-gray-300 rounded focus:ring-blue-500 focus:border-blue-500 text-sm" placeholder={t('např. GitHub')} />
                           </div>
                           <div className="col-span-5">
-                            <label className="text-xs text-gray-500 mb-1 block">URL (odkaz)</label>
-                            <input type="text" value={link.url} onChange={(e) => handleArrayChange('customLinks', index, 'url', e.target.value)} className="w-full p-1.5 border border-gray-300 rounded focus:ring-blue-500 focus:border-blue-500 text-sm" placeholder="např. github.com" />
+                            <label className="text-xs text-gray-500 mb-1 block">{t('URL (odkaz)')}</label>
+                            <input type="text" value={link.url} onChange={(e) => handleArrayChange('customLinks', index, 'url', e.target.value)} className="w-full p-1.5 border border-gray-300 rounded focus:ring-blue-500 focus:border-blue-500 text-sm" placeholder={t('např. github.com')} />
                           </div>
                           <div className="col-span-2">
-                            <label className="text-xs text-gray-500 mb-1 block">Barva</label>
+                            <label className="text-xs text-gray-500 mb-1 block">{t('Barva')}</label>
                             <input type="color" value={link.color} onChange={(e) => handleArrayChange('customLinks', index, 'color', e.target.value)} className="w-full h-8 p-0 border-0 rounded cursor-pointer" />
                           </div>
                         </div>
@@ -781,45 +801,45 @@ export default function App() {
                   </div>
                 </div>
 
-                <Input label="Shrnutí / Profil" name="summary" value={data.personal.summary} onChange={handlePersonalChange} component="textarea" />
+                <Input label={t('Shrnutí / Profil')} name="summary" value={data.personal.summary} onChange={handlePersonalChange} component="textarea" />
               </div>
             )}
 
             {activeTab === 'experience' && (
               <div className="space-y-6 animate-in fade-in">
                 <div className="flex justify-between items-center border-b pb-2 mb-4">
-                  <h2 className="text-xl font-bold text-gray-800">Pracovní zkušenosti</h2>
-                  <button onClick={() => addArrayItem('experience', { title: '', company: '', startDate: '', endDate: '', description: '', achievements: [] })} className="p-1 bg-green-100 text-green-700 rounded hover:bg-green-200" title="Přidat zkušenost"><Plus size={20}/></button>
+                  <h2 className="text-xl font-bold text-gray-800">{t('Pracovní zkušenosti')}</h2>
+                  <button onClick={() => addArrayItem('experience', { title: '', company: '', startDate: '', endDate: '', description: '', achievements: [] })} className="p-1 bg-green-100 text-green-700 rounded hover:bg-green-200" title={t('Přidat zkušenost')}><Plus size={20}/></button>
                 </div>
                 
                 {data.experience.map((exp, index) => (
                   <div key={exp.id} className="bg-gray-50 p-4 rounded-lg border border-gray-200 relative group">
                     <button onClick={() => removeArrayItem('experience', exp.id)} className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 size={18}/></button>
                     
-                    <Input label="Pozice" value={exp.title} onChange={(e) => handleArrayChange('experience', index, 'title', e.target.value)} />
-                    <Input label="Společnost" value={exp.company} onChange={(e) => handleArrayChange('experience', index, 'company', e.target.value)} />
+                    <Input label={t('Pozice')} value={exp.title} onChange={(e) => handleArrayChange('experience', index, 'title', e.target.value)} />
+                    <Input label={t('Společnost')} value={exp.company} onChange={(e) => handleArrayChange('experience', index, 'company', e.target.value)} />
                     <div className="grid grid-cols-2 gap-4">
-                      <Input label="Od" value={exp.startDate} onChange={(e) => handleArrayChange('experience', index, 'startDate', e.target.value)} />
-                      <Input label="Do" value={exp.endDate} onChange={(e) => handleArrayChange('experience', index, 'endDate', e.target.value)} />
+                      <Input label={t('Od')} value={exp.startDate} onChange={(e) => handleArrayChange('experience', index, 'startDate', e.target.value)} />
+                      <Input label={t('Do')} value={exp.endDate} onChange={(e) => handleArrayChange('experience', index, 'endDate', e.target.value)} />
                     </div>
-                    <Input label="Popis činnosti" value={exp.description} onChange={(e) => handleArrayChange('experience', index, 'description', e.target.value)} component="textarea" />
+                    <Input label={t('Popis činnosti')} value={exp.description} onChange={(e) => handleArrayChange('experience', index, 'description', e.target.value)} component="textarea" />
                     
                     <div className="mt-4 pt-3 border-t border-gray-200">
                       <div className="flex justify-between items-center mb-3">
-                        <label className="block text-sm font-medium text-gray-700">Klíčové úkoly a úspěchy (odrážky)</label>
+                        <label className="block text-sm font-medium text-gray-700">{t('Klíčové úkoly a úspěchy (odrážky)')}</label>
                         <button onClick={() => addNestedItem('experience', index, 'achievements', { name: '' })} className="px-2 py-1 bg-blue-50 text-blue-600 rounded hover:bg-blue-100 flex items-center text-xs font-semibold">
-                          <Plus size={14} className="mr-1"/> Přidat položku
+                          <Plus size={14} className="mr-1"/> {t('Přidat položku')}
                         </button>
                       </div>
                       <div className="space-y-2">
                         {(exp.achievements || []).map((ach, aIndex) => (
                           <div key={ach.id} className="flex items-center space-x-2 group/ach">
                             <span className="text-gray-400 font-bold px-1">•</span>
-                            <input type="text" value={ach.name} onChange={(e) => updateNestedItem('experience', index, 'achievements', aIndex, 'name', e.target.value)} className="flex-1 p-1.5 border border-gray-300 rounded text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Např. Vedení týmu 5 lidí..." />
+                            <input type="text" value={ach.name} onChange={(e) => updateNestedItem('experience', index, 'achievements', aIndex, 'name', e.target.value)} className="flex-1 p-1.5 border border-gray-300 rounded text-sm focus:ring-blue-500 focus:border-blue-500" placeholder={t('Např. Vedení týmu 5 lidí...')} />
                             <button onClick={() => removeNestedItem('experience', index, 'achievements', ach.id)} className="p-1.5 text-gray-400 hover:text-red-500 rounded transition-colors"><Trash2 size={16}/></button>
                           </div>
                         ))}
-                        {(!exp.achievements || exp.achievements.length === 0) && <p className="text-xs text-gray-400 italic">Zatím žádné vložené položky. Pomocí tlačítka výše můžete přidat odrážky.</p>}
+                        {(!exp.achievements || exp.achievements.length === 0) && <p className="text-xs text-gray-400 italic">{t('Zatím žádné vložené položky. Pomocí tlačítka výše můžete přidat odrážky.')}</p>}
                       </div>
                     </div>
                   </div>
@@ -830,38 +850,38 @@ export default function App() {
             {activeTab === 'education' && (
               <div className="space-y-6 animate-in fade-in">
                 <div className="flex justify-between items-center border-b pb-2 mb-4">
-                  <h2 className="text-xl font-bold text-gray-800">Vzdělání</h2>
-                  <button onClick={() => addArrayItem('education', { degree: '', school: '', startDate: '', endDate: '', description: '', achievements: [] })} className="p-1 bg-green-100 text-green-700 rounded hover:bg-green-200" title="Přidat vzdělání"><Plus size={20}/></button>
+                  <h2 className="text-xl font-bold text-gray-800">{t('Vzdělání')}</h2>
+                  <button onClick={() => addArrayItem('education', { degree: '', school: '', startDate: '', endDate: '', description: '', achievements: [] })} className="p-1 bg-green-100 text-green-700 rounded hover:bg-green-200" title={t('Přidat vzdělání')}><Plus size={20}/></button>
                 </div>
 
                 {data.education.map((edu, index) => (
                   <div key={edu.id} className="bg-gray-50 p-4 rounded-lg border border-gray-200 relative group">
                     <button onClick={() => removeArrayItem('education', edu.id)} className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 size={18}/></button>
                     
-                    <Input label="Titul / Obor" value={edu.degree} onChange={(e) => handleArrayChange('education', index, 'degree', e.target.value)} />
-                    <Input label="Škola / Instituce" value={edu.school} onChange={(e) => handleArrayChange('education', index, 'school', e.target.value)} />
+                    <Input label={t('Titul / Obor')} value={edu.degree} onChange={(e) => handleArrayChange('education', index, 'degree', e.target.value)} />
+                    <Input label={t('Škola / Instituce')} value={edu.school} onChange={(e) => handleArrayChange('education', index, 'school', e.target.value)} />
                     <div className="grid grid-cols-2 gap-4">
-                      <Input label="Od" value={edu.startDate} onChange={(e) => handleArrayChange('education', index, 'startDate', e.target.value)} />
-                      <Input label="Do" value={edu.endDate} onChange={(e) => handleArrayChange('education', index, 'endDate', e.target.value)} />
+                      <Input label={t('Od')} value={edu.startDate} onChange={(e) => handleArrayChange('education', index, 'startDate', e.target.value)} />
+                      <Input label={t('Do')} value={edu.endDate} onChange={(e) => handleArrayChange('education', index, 'endDate', e.target.value)} />
                     </div>
-                    <Input label="Další detaily / Popis (volitelné)" value={edu.description || ''} onChange={(e) => handleArrayChange('education', index, 'description', e.target.value)} component="textarea" />
+                    <Input label={t('Další detaily / Popis (volitelné)')} value={edu.description || ''} onChange={(e) => handleArrayChange('education', index, 'description', e.target.value)} component="textarea" />
                     
                     <div className="mt-4 pt-3 border-t border-gray-200">
                       <div className="flex justify-between items-center mb-3">
-                        <label className="block text-sm font-medium text-gray-700">Získané diplomy, kurzy, úspěchy</label>
+                        <label className="block text-sm font-medium text-gray-700">{t('Získané diplomy, kurzy, úspěchy')}</label>
                         <button onClick={() => addNestedItem('education', index, 'achievements', { name: '' })} className="px-2 py-1 bg-blue-50 text-blue-600 rounded hover:bg-blue-100 flex items-center text-xs font-semibold">
-                          <Plus size={14} className="mr-1"/> Přidat položku
+                          <Plus size={14} className="mr-1"/> {t('Přidat položku')}
                         </button>
                       </div>
                       <div className="space-y-2">
                         {(edu.achievements || []).map((ach, aIndex) => (
                           <div key={ach.id} className="flex items-center space-x-2 group/ach">
                             <span className="text-gray-400 font-bold px-1">•</span>
-                            <input type="text" value={ach.name} onChange={(e) => updateNestedItem('education', index, 'achievements', aIndex, 'name', e.target.value)} className="flex-1 p-1.5 border border-gray-300 rounded text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Např. Diplom za 1. místo ve studentské soutěži..." />
+                            <input type="text" value={ach.name} onChange={(e) => updateNestedItem('education', index, 'achievements', aIndex, 'name', e.target.value)} className="flex-1 p-1.5 border border-gray-300 rounded text-sm focus:ring-blue-500 focus:border-blue-500" placeholder={t('Např. Diplom za 1. místo ve studentské soutěži...')} />
                             <button onClick={() => removeNestedItem('education', index, 'achievements', ach.id)} className="p-1.5 text-gray-400 hover:text-red-500 rounded transition-colors"><Trash2 size={16}/></button>
                           </div>
                         ))}
-                        {(!edu.achievements || edu.achievements.length === 0) && <p className="text-xs text-gray-400 italic">Zatím žádné vložené položky. Pomocí tlačítka výše můžete přidat odrážky.</p>}
+                        {(!edu.achievements || edu.achievements.length === 0) && <p className="text-xs text-gray-400 italic">{t('Zatím žádné vložené položky. Pomocí tlačítka výše můžete přidat odrážky.')}</p>}
                       </div>
                     </div>
 
@@ -873,18 +893,18 @@ export default function App() {
             {activeTab === 'courses' && (
               <div className="space-y-6 animate-in fade-in">
                 <div className="flex justify-between items-center border-b pb-2 mb-4">
-                  <h2 className="text-xl font-bold text-gray-800">Kurzy a Certifikáty</h2>
-                  <button onClick={() => addArrayItem('courses', { name: '', institution: '', year: '' })} className="p-1 bg-green-100 text-green-700 rounded hover:bg-green-200" title="Přidat kurz"><Plus size={20}/></button>
+                  <h2 className="text-xl font-bold text-gray-800">{t('Kurzy a Certifikáty')}</h2>
+                  <button onClick={() => addArrayItem('courses', { name: '', institution: '', year: '' })} className="p-1 bg-green-100 text-green-700 rounded hover:bg-green-200" title={t('Přidat kurz')}><Plus size={20}/></button>
                 </div>
 
                 {data.courses?.map((course, index) => (
                   <div key={course.id} className="bg-gray-50 p-4 rounded-lg border border-gray-200 relative group">
                     <button onClick={() => removeArrayItem('courses', course.id)} className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 size={18}/></button>
                     
-                    <Input label="Název kurzu / certifikátu" value={course.name} onChange={(e) => handleArrayChange('courses', index, 'name', e.target.value)} />
+                    <Input label={t('Název kurzu / certifikátu')} value={course.name} onChange={(e) => handleArrayChange('courses', index, 'name', e.target.value)} />
                     <div className="grid grid-cols-2 gap-4">
-                      <Input label="Instituce (např. Udemy, Coursera)" value={course.institution} onChange={(e) => handleArrayChange('courses', index, 'institution', e.target.value)} />
-                      <Input label="Rok dokončení" value={course.year} onChange={(e) => handleArrayChange('courses', index, 'year', e.target.value)} />
+                      <Input label={t('Instituce (např. Udemy, Coursera)')} value={course.institution} onChange={(e) => handleArrayChange('courses', index, 'institution', e.target.value)} />
+                      <Input label={t('Rok dokončení')} value={course.year} onChange={(e) => handleArrayChange('courses', index, 'year', e.target.value)} />
                     </div>
                   </div>
                 ))}
@@ -895,10 +915,10 @@ export default function App() {
               <div className="space-y-4 animate-in fade-in">
                 <div className="flex justify-between items-center border-b pb-2 mb-4">
                   <div>
-                    <h2 className="text-xl font-bold text-gray-800">Dovednosti</h2>
-                    <p className="text-xs text-gray-500 mt-1">S pomocí posuvníku můžete nastavit svou úroveň (zobrazí se jako graf).</p>
+                    <h2 className="text-xl font-bold text-gray-800">{t('Dovednosti')}</h2>
+                    <p className="text-xs text-gray-500 mt-1">{t('S pomocí posuvníku můžete nastavit svou úroveň (zobrazí se jako graf).')}</p>
                   </div>
-                  <button onClick={() => addArrayItem('skills', { name: '', level: 80 })} className="p-1 bg-green-100 text-green-700 rounded hover:bg-green-200 shrink-0" title="Přidat dovednost"><Plus size={20}/></button>
+                  <button onClick={() => addArrayItem('skills', { name: '', level: 80 })} className="p-1 bg-green-100 text-green-700 rounded hover:bg-green-200 shrink-0" title={t('Přidat dovednost')}><Plus size={20}/></button>
                 </div>
                 
                 <div className="space-y-3">
@@ -910,7 +930,7 @@ export default function App() {
                         value={skill.name}
                         onChange={(e) => handleArrayChange('skills', index, 'name', e.target.value)}
                         className="w-[90%] p-1.5 border border-gray-300 rounded text-sm focus:ring-blue-500 mb-2"
-                        placeholder="Např. React, Komunikace, Angličtina C1..."
+                        placeholder={t('Např. React, Komunikace, Angličtina C1...')}
                       />
                       <div className="flex items-center gap-3">
                         <span className="text-xs text-gray-500 font-bold w-8">{skill.level || 50}%</span>
@@ -950,7 +970,7 @@ export default function App() {
                     </div>
                     
                     <div className="space-y-4 mb-8 avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                      <h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-wider mb-2 border-b border-gray-500/50 pb-1 text-sm">Kontakt</h3>
+                      <h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-wider mb-2 border-b border-gray-500/50 pb-1 text-sm">{t('Kontakt')}</h3>
                       <div className="break-words leading-relaxed">{data.personal.phone}</div>
                       <div className="break-words leading-relaxed">{data.personal.email}</div>
                       <div className="break-words leading-relaxed">{data.personal.address}</div>
@@ -967,7 +987,7 @@ export default function App() {
 
                     {data.skills && data.skills.length > 0 && (
                       <div className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                        <h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-wider mb-2 border-b border-gray-500/50 pb-1 text-sm">Dovednosti</h3>
+                        <h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-wider mb-2 border-b border-gray-500/50 pb-1 text-sm">{t('Dovednosti')}</h3>
                         {renderSkills(true)}
                       </div>
                     )}
@@ -976,20 +996,20 @@ export default function App() {
                   <div className="w-full sm:w-2/3 p-6 sm:p-8 bg-white">
                     {data.personal.summary && (
                       <div className="mb-8 avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                        <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase border-b-2 pb-1 mb-3">Profil</h2>
+                        <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase border-b-2 pb-1 mb-3">{t('Profil')}</h2>
                         <p className="leading-relaxed opacity-90">{data.personal.summary}</p>
                       </div>
                     )}
 
                     {data.experience.length > 0 && (
                       <div className="mb-8">
-                        <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase border-b-2 pb-1 mb-4 avoid-break">Pracovní zkušenosti</h2>
+                        <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase border-b-2 pb-1 mb-4 avoid-break">{t('Pracovní zkušenosti')}</h2>
                         <div className="space-y-6">
                           {data.experience.map(exp => (
                             <div key={exp.id} className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                               <div className="flex justify-between items-baseline mb-1">
                                 <h3 style={getHeadingStyle()} className="text-lg">{exp.title}</h3>
-                                <span style={getAccentStyle()} className="text-sm whitespace-nowrap ml-2 opacity-90">{exp.startDate} – {exp.endDate}</span>
+                                <span style={getAccentStyle()} className="text-sm whitespace-nowrap ml-2 opacity-90">{exp.startDate} – {showEnd(exp.endDate)}</span>
                               </div>
                               <div className="mb-2 opacity-80" style={{ fontWeight: data.design.bodyBold ? 'bold' : '600' }}>{exp.company}</div>
                               {exp.description && <p className="leading-relaxed opacity-90">{exp.description}</p>}
@@ -1006,13 +1026,13 @@ export default function App() {
 
                     {data.education.length > 0 && (
                       <div>
-                        <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase border-b-2 pb-1 mb-4 avoid-break">Vzdělání</h2>
+                        <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase border-b-2 pb-1 mb-4 avoid-break">{t('Vzdělání')}</h2>
                         <div className="space-y-5">
                           {data.education.map(edu => (
                             <div key={edu.id} className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                               <div className="flex justify-between items-baseline mb-1">
                                 <h3 style={getHeadingStyle()} className="text-lg">{edu.degree}</h3>
-                                <span style={getAccentStyle()} className="text-sm whitespace-nowrap ml-2 opacity-90">{edu.startDate} – {edu.endDate}</span>
+                                <span style={getAccentStyle()} className="text-sm whitespace-nowrap ml-2 opacity-90">{edu.startDate} – {showEnd(edu.endDate)}</span>
                               </div>
                               <div className="opacity-80">{edu.school}</div>
                               {edu.description && <p className="mt-1 leading-relaxed opacity-90">{edu.description}</p>}
@@ -1029,7 +1049,7 @@ export default function App() {
 
                     {data.courses && data.courses.length > 0 && (
                       <div className="mt-8">
-                        <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase border-b-2 pb-1 mb-4 avoid-break">Kurzy a Certifikáty</h2>
+                        <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase border-b-2 pb-1 mb-4 avoid-break">{t('Kurzy a Certifikáty')}</h2>
                         <div className="space-y-4">
                           {data.courses.map(course => (
                             <div key={course.id} className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
@@ -1069,13 +1089,13 @@ export default function App() {
 
                   {data.experience.length > 0 && (
                     <div className="mb-6">
-                      <h2 style={{ ...getHeadingStyle(), borderBottomColor: '#d1d5db' }} className="text-lg uppercase tracking-widest border-b mb-4 pb-1 avoid-break">Profesní zkušenosti</h2>
+                      <h2 style={{ ...getHeadingStyle(), borderBottomColor: '#d1d5db' }} className="text-lg uppercase tracking-widest border-b mb-4 pb-1 avoid-break">{t('Profesní zkušenosti')}</h2>
                       <div className="space-y-5">
                         {data.experience.map(exp => (
                           <div key={exp.id} className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                             <div className="flex justify-between items-baseline mb-1">
                               <span style={getHeadingStyle()} className="text-lg">{exp.title}, {exp.company}</span>
-                              <span className="opacity-80">{exp.startDate} – {exp.endDate}</span>
+                              <span className="opacity-80">{exp.startDate} – {showEnd(exp.endDate)}</span>
                             </div>
                             {exp.description && <p className="mt-1 text-justify leading-relaxed">{exp.description}</p>}
                             {exp.achievements && exp.achievements.length > 0 && (
@@ -1091,13 +1111,13 @@ export default function App() {
 
                   {data.education.length > 0 && (
                     <div className="mb-6">
-                      <h2 style={{ ...getHeadingStyle(), borderBottomColor: '#d1d5db' }} className="text-lg uppercase tracking-widest border-b mb-4 pb-1 avoid-break">Vzdělání</h2>
+                      <h2 style={{ ...getHeadingStyle(), borderBottomColor: '#d1d5db' }} className="text-lg uppercase tracking-widest border-b mb-4 pb-1 avoid-break">{t('Vzdělání')}</h2>
                       <div className="space-y-4">
                         {data.education.map(edu => (
                           <div key={edu.id} className="mb-2 avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                             <div className="flex justify-between items-baseline mb-1">
                               <div><span style={getHeadingStyle()} className="text-lg">{edu.degree}</span><span className="opacity-80"> — {edu.school}</span></div>
-                              <span className="opacity-80">{edu.startDate} – {edu.endDate}</span>
+                              <span className="opacity-80">{edu.startDate} – {showEnd(edu.endDate)}</span>
                             </div>
                             {edu.description && <p className="mt-1 text-justify leading-relaxed">{edu.description}</p>}
                             {edu.achievements && edu.achievements.length > 0 && (
@@ -1113,7 +1133,7 @@ export default function App() {
 
                   {data.courses && data.courses.length > 0 && (
                     <div className="mb-6">
-                      <h2 style={{ ...getHeadingStyle(), borderBottomColor: '#d1d5db' }} className="text-lg uppercase tracking-widest border-b mb-4 pb-1 avoid-break">Kurzy</h2>
+                      <h2 style={{ ...getHeadingStyle(), borderBottomColor: '#d1d5db' }} className="text-lg uppercase tracking-widest border-b mb-4 pb-1 avoid-break">{t('Kurzy')}</h2>
                       <div className="space-y-3">
                         {data.courses.map(course => (
                           <div key={course.id} className="mb-2 avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
@@ -1130,7 +1150,7 @@ export default function App() {
 
                   {data.skills && data.skills.length > 0 && (
                     <div className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                      <h2 style={{ ...getHeadingStyle(), borderBottomColor: '#d1d5db' }} className="text-lg uppercase tracking-widest border-b mb-4 pb-1">Dovednosti</h2>
+                      <h2 style={{ ...getHeadingStyle(), borderBottomColor: '#d1d5db' }} className="text-lg uppercase tracking-widest border-b mb-4 pb-1">{t('Dovednosti')}</h2>
                       {renderSkills(false)}
                     </div>
                   )}
@@ -1157,18 +1177,18 @@ export default function App() {
                   <div className="space-y-12">
                     {data.personal.summary && (
                       <section className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                        <h3 style={getAccentStyle()} className="text-xs uppercase tracking-widest mb-4">Profil</h3>
+                        <h3 style={getAccentStyle()} className="text-xs uppercase tracking-widest mb-4">{t('Profil')}</h3>
                         <p className="leading-relaxed">{data.personal.summary}</p>
                       </section>
                     )}
 
                     {data.experience.length > 0 && (
                       <section>
-                        <h3 style={{ ...getAccentStyle() }} className="text-xs uppercase tracking-widest mb-4 avoid-break">Zkušenosti</h3>
+                        <h3 style={{ ...getAccentStyle() }} className="text-xs uppercase tracking-widest mb-4 avoid-break">{t('Zkušenosti')}</h3>
                         <div className="space-y-8">
                           {data.experience.map(exp => (
                             <div key={exp.id} className="grid grid-cols-1 sm:grid-cols-4 gap-4 avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                              <div className="opacity-70 pt-1">{exp.startDate} <br/> {exp.endDate}</div>
+                              <div className="opacity-70 pt-1">{exp.startDate} <br/> {showEnd(exp.endDate)}</div>
                               <div className="sm:col-span-3">
                                 <h4 style={getHeadingStyle()} className="text-lg">{exp.title}</h4>
                                 <div className="mb-2 opacity-80">{exp.company}</div>
@@ -1187,11 +1207,11 @@ export default function App() {
 
                     {data.education.length > 0 && (
                       <section>
-                        <h3 style={{ ...getAccentStyle() }} className="text-xs uppercase tracking-widest mb-4 avoid-break">Vzdělání</h3>
+                        <h3 style={{ ...getAccentStyle() }} className="text-xs uppercase tracking-widest mb-4 avoid-break">{t('Vzdělání')}</h3>
                         <div className="space-y-8">
                           {data.education.map(edu => (
                             <div key={edu.id} className="grid grid-cols-1 sm:grid-cols-4 gap-4 avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                              <div className="opacity-70 pt-1">{edu.startDate} <br/> {edu.endDate}</div>
+                              <div className="opacity-70 pt-1">{edu.startDate} <br/> {showEnd(edu.endDate)}</div>
                               <div className="sm:col-span-3">
                                 <h4 style={getHeadingStyle()} className="text-lg">{edu.degree}</h4>
                                 <div className="opacity-80">{edu.school}</div>
@@ -1210,7 +1230,7 @@ export default function App() {
 
                     {data.courses && data.courses.length > 0 && (
                       <section>
-                        <h3 style={{ ...getAccentStyle() }} className="text-xs uppercase tracking-widest mb-4 avoid-break">Kurzy</h3>
+                        <h3 style={{ ...getAccentStyle() }} className="text-xs uppercase tracking-widest mb-4 avoid-break">{t('Kurzy')}</h3>
                         <div className="space-y-6">
                           {data.courses.map(course => (
                             <div key={course.id} className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
@@ -1227,7 +1247,7 @@ export default function App() {
 
                     {data.skills && data.skills.length > 0 && (
                       <section className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                        <h3 style={getAccentStyle()} className="text-xs uppercase tracking-widest mb-4">Dovednosti</h3>
+                        <h3 style={getAccentStyle()} className="text-xs uppercase tracking-widest mb-4">{t('Dovednosti')}</h3>
                         {renderSkills(false)}
                       </section>
                     )}
@@ -1257,20 +1277,20 @@ export default function App() {
                   <div className="space-y-8">
                     {data.personal.summary && (
                       <div className="flex flex-col sm:flex-row gap-4 avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                        <div className="sm:w-1/4 shrink-0"><h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-widest text-sm">Profil</h3></div>
+                        <div className="sm:w-1/4 shrink-0"><h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-widest text-sm">{t('Profil')}</h3></div>
                         <div className="sm:w-3/4"><p className="leading-relaxed opacity-90">{data.personal.summary}</p></div>
                       </div>
                     )}
 
                     {data.experience.length > 0 && (
                       <div className="flex flex-col sm:flex-row gap-4">
-                        <div className="sm:w-1/4 shrink-0"><h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-widest text-sm avoid-break">Zkušenosti</h3></div>
+                        <div className="sm:w-1/4 shrink-0"><h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-widest text-sm avoid-break">{t('Zkušenosti')}</h3></div>
                         <div className="sm:w-3/4 space-y-6">
                           {data.experience.map(exp => (
                             <div key={exp.id} className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                               <div className="flex justify-between items-baseline mb-1">
                                 <h4 style={getHeadingStyle()} className="text-lg">{exp.title}</h4>
-                                <span className="text-sm opacity-70 whitespace-nowrap ml-2">{exp.startDate} – {exp.endDate}</span>
+                                <span className="text-sm opacity-70 whitespace-nowrap ml-2">{exp.startDate} – {showEnd(exp.endDate)}</span>
                               </div>
                               <div className="mb-2 font-medium opacity-80">{exp.company}</div>
                               {exp.description && <p className="leading-relaxed opacity-90">{exp.description}</p>}
@@ -1287,13 +1307,13 @@ export default function App() {
 
                     {data.education.length > 0 && (
                       <div className="flex flex-col sm:flex-row gap-4">
-                        <div className="sm:w-1/4 shrink-0"><h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-widest text-sm avoid-break">Vzdělání</h3></div>
+                        <div className="sm:w-1/4 shrink-0"><h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-widest text-sm avoid-break">{t('Vzdělání')}</h3></div>
                         <div className="sm:w-3/4 space-y-5">
                           {data.education.map(edu => (
                             <div key={edu.id} className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                               <div className="flex justify-between items-baseline mb-1">
                                 <h4 style={getHeadingStyle()} className="text-lg">{edu.degree}</h4>
-                                <span className="text-sm opacity-70 whitespace-nowrap ml-2">{edu.startDate} – {edu.endDate}</span>
+                                <span className="text-sm opacity-70 whitespace-nowrap ml-2">{edu.startDate} – {showEnd(edu.endDate)}</span>
                               </div>
                               <div className="opacity-80">{edu.school}</div>
                               {edu.description && <p className="leading-relaxed opacity-90 mt-1">{edu.description}</p>}
@@ -1310,14 +1330,14 @@ export default function App() {
 
                     {data.skills && data.skills.length > 0 && (
                       <div className="flex flex-col sm:flex-row gap-4 avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                        <div className="sm:w-1/4 shrink-0"><h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-widest text-sm">Dovednosti</h3></div>
+                        <div className="sm:w-1/4 shrink-0"><h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-widest text-sm">{t('Dovednosti')}</h3></div>
                         <div className="sm:w-3/4">{renderSkills(false)}</div>
                       </div>
                     )}
 
                     {data.courses && data.courses.length > 0 && (
                       <div className="flex flex-col sm:flex-row gap-4">
-                        <div className="sm:w-1/4 shrink-0"><h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-widest text-sm avoid-break">Kurzy</h3></div>
+                        <div className="sm:w-1/4 shrink-0"><h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-widest text-sm avoid-break">{t('Kurzy')}</h3></div>
                         <div className="sm:w-3/4 space-y-4">
                           {data.courses.map(course => (
                             <div key={course.id} className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
@@ -1348,21 +1368,21 @@ export default function App() {
                     <div className="sm:col-span-2 space-y-8">
                       {data.personal.summary && (
                         <div className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                          <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase border-b-2 pb-1 mb-3 avoid-break">Profil</h2>
+                          <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase border-b-2 pb-1 mb-3 avoid-break">{t('Profil')}</h2>
                           <p className="leading-relaxed opacity-90">{data.personal.summary}</p>
                         </div>
                       )}
 
                       {data.experience.length > 0 && (
                         <div>
-                          <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase border-b-2 pb-1 mb-4 avoid-break">Pracovní zkušenosti</h2>
+                          <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase border-b-2 pb-1 mb-4 avoid-break">{t('Pracovní zkušenosti')}</h2>
                           <div className="space-y-6">
                             {data.experience.map(exp => (
                               <div key={exp.id} className="relative pl-4 border-l-2 avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid', borderColor: data.design.accentColor }}>
                                 <div className="absolute w-3 h-3 rounded-full -left-[7px] top-1.5" style={{ backgroundColor: data.design.accentColor }}></div>
                                 <div className="flex justify-between items-baseline mb-1">
                                   <h3 style={getHeadingStyle()} className="text-lg font-bold">{exp.title}</h3>
-                                  <span style={getAccentStyle()} className="text-sm font-medium whitespace-nowrap ml-2">{exp.startDate} – {exp.endDate}</span>
+                                  <span style={getAccentStyle()} className="text-sm font-medium whitespace-nowrap ml-2">{exp.startDate} – {showEnd(exp.endDate)}</span>
                                 </div>
                                 <div className="mb-2 opacity-80 font-medium">{exp.company}</div>
                                 {exp.description && <p className="leading-relaxed opacity-90">{exp.description}</p>}
@@ -1379,14 +1399,14 @@ export default function App() {
 
                       {data.education.length > 0 && (
                         <div>
-                          <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase border-b-2 pb-1 mb-4 avoid-break">Vzdělání</h2>
+                          <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase border-b-2 pb-1 mb-4 avoid-break">{t('Vzdělání')}</h2>
                           <div className="space-y-5">
                             {data.education.map(edu => (
                               <div key={edu.id} className="relative pl-4 border-l-2 avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid', borderColor: data.design.accentColor }}>
                                 <div className="absolute w-3 h-3 rounded-full -left-[7px] top-1.5" style={{ backgroundColor: data.design.accentColor }}></div>
                                 <div className="flex justify-between items-baseline mb-1">
                                   <h3 style={getHeadingStyle()} className="text-lg font-bold">{edu.degree}</h3>
-                                  <span style={getAccentStyle()} className="text-sm font-medium whitespace-nowrap ml-2">{edu.startDate} – {edu.endDate}</span>
+                                  <span style={getAccentStyle()} className="text-sm font-medium whitespace-nowrap ml-2">{edu.startDate} – {showEnd(edu.endDate)}</span>
                                 </div>
                                 <div className="opacity-80 font-medium">{edu.school}</div>
                                 {edu.description && <p className="mt-1 leading-relaxed opacity-90">{edu.description}</p>}
@@ -1404,7 +1424,7 @@ export default function App() {
 
                     <div className="space-y-8 bg-gray-50 p-6 rounded-xl border border-gray-100">
                       <div className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                        <h3 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-lg uppercase border-b-2 pb-1 mb-4">Kontakt</h3>
+                        <h3 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-lg uppercase border-b-2 pb-1 mb-4">{t('Kontakt')}</h3>
                         <div className="space-y-3 opacity-90 text-sm">
                           <div className="break-words">{data.personal.phone}</div>
                           <div className="break-words">{data.personal.email}</div>
@@ -1417,14 +1437,14 @@ export default function App() {
 
                       {data.skills && data.skills.length > 0 && (
                         <div className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                          <h3 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-lg uppercase border-b-2 pb-1 mb-4">Dovednosti</h3>
+                          <h3 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-lg uppercase border-b-2 pb-1 mb-4">{t('Dovednosti')}</h3>
                           {renderSkills(false)}
                         </div>
                       )}
 
                       {data.courses && data.courses.length > 0 && (
                         <div>
-                          <h3 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-lg uppercase border-b-2 pb-1 mb-4 avoid-break">Kurzy</h3>
+                          <h3 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-lg uppercase border-b-2 pb-1 mb-4 avoid-break">{t('Kurzy')}</h3>
                           <div className="space-y-4">
                             {data.courses.map(course => (
                               <div key={course.id} className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
@@ -1472,7 +1492,7 @@ export default function App() {
                         <div className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                           <div className="flex items-center gap-3 mb-4 border-b-2 pb-2" style={getAccentBorder()}>
                             <User size={24} style={getAccentStyle()}/>
-                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">Profil</h2>
+                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">{t('Profil')}</h2>
                           </div>
                           <p className="leading-relaxed opacity-90">{data.personal.summary}</p>
                         </div>
@@ -1482,14 +1502,14 @@ export default function App() {
                         <div>
                           <div className="flex items-center gap-3 mb-4 border-b-2 pb-2 avoid-break" style={{ ...getAccentBorder() }}>
                             <Briefcase size={24} style={getAccentStyle()}/>
-                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">Zkušenosti</h2>
+                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">{t('Zkušenosti')}</h2>
                           </div>
                           <div className="space-y-6">
                             {data.experience.map(exp => (
                               <div key={exp.id} className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                                 <div className="flex justify-between items-baseline mb-1">
                                   <h3 style={getHeadingStyle()} className="text-lg font-bold">{exp.title}</h3>
-                                  <span className="text-sm font-medium px-2 py-0.5 rounded bg-gray-100" style={getAccentStyle()}>{exp.startDate} – {exp.endDate}</span>
+                                  <span className="text-sm font-medium px-2 py-0.5 rounded bg-gray-100" style={getAccentStyle()}>{exp.startDate} – {showEnd(exp.endDate)}</span>
                                 </div>
                                 <div className="mb-2 opacity-80 font-medium">{exp.company}</div>
                                 {exp.description && <p className="leading-relaxed opacity-90">{exp.description}</p>}
@@ -1508,14 +1528,14 @@ export default function App() {
                         <div>
                           <div className="flex items-center gap-3 mb-4 border-b-2 pb-2 avoid-break" style={{ ...getAccentBorder() }}>
                             <GraduationCap size={24} style={getAccentStyle()}/>
-                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">Vzdělání</h2>
+                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">{t('Vzdělání')}</h2>
                           </div>
                           <div className="space-y-5">
                             {data.education.map(edu => (
                               <div key={edu.id} className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                                 <div className="flex justify-between items-baseline mb-1">
                                   <h3 style={getHeadingStyle()} className="text-lg font-bold">{edu.degree}</h3>
-                                  <span className="text-sm font-medium px-2 py-0.5 rounded bg-gray-100" style={getAccentStyle()}>{edu.startDate} – {edu.endDate}</span>
+                                  <span className="text-sm font-medium px-2 py-0.5 rounded bg-gray-100" style={getAccentStyle()}>{edu.startDate} – {showEnd(edu.endDate)}</span>
                                 </div>
                                 <div className="opacity-80 font-medium">{edu.school}</div>
                                 {edu.description && <p className="leading-relaxed opacity-90">{edu.description}</p>}
@@ -1536,7 +1556,7 @@ export default function App() {
                         <div className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                           <div className="flex items-center gap-3 mb-4 border-b-2 pb-2" style={getAccentBorder()}>
                             <Wrench size={24} style={getAccentStyle()}/>
-                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">Dovednosti</h2>
+                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">{t('Dovednosti')}</h2>
                           </div>
                           {renderSkills(false)}
                         </div>
@@ -1546,7 +1566,7 @@ export default function App() {
                         <div>
                           <div className="flex items-center gap-3 mb-4 border-b-2 pb-2 avoid-break" style={{ ...getAccentBorder() }}>
                             <BookOpen size={24} style={getAccentStyle()}/>
-                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">Kurzy</h2>
+                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">{t('Kurzy')}</h2>
                           </div>
                           <div className="space-y-4">
                             {data.courses.map(course => (
@@ -1582,7 +1602,7 @@ export default function App() {
                     </div>
                     
                     <div className="space-y-4 mb-10 text-sm avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                      <h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-widest mb-3 border-b border-gray-500/50 pb-2">Kontakt</h3>
+                      <h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-widest mb-3 border-b border-gray-500/50 pb-2">{t('Kontakt')}</h3>
                       <div className="flex items-center gap-3"><Phone size={16} className="opacity-70"/><span className="break-words leading-relaxed">{data.personal.phone}</span></div>
                       <div className="flex items-center gap-3"><Mail size={16} className="opacity-70"/><span className="break-words leading-relaxed">{data.personal.email}</span></div>
                       <div className="flex items-center gap-3"><MapPin size={16} className="opacity-70"/><span className="break-words leading-relaxed">{data.personal.address}</span></div>
@@ -1601,7 +1621,7 @@ export default function App() {
 
                     {data.skills && data.skills.length > 0 && (
                       <div className="avoid-break mt-6" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                        <h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-widest mb-4 border-b border-gray-500/50 pb-2 text-sm">Technické dovednosti</h3>
+                        <h3 style={{ color: data.design.accentColor }} className="uppercase font-bold tracking-widest mb-4 border-b border-gray-500/50 pb-2 text-sm">{t('Technické dovednosti')}</h3>
                         {renderSkills(true)}
                       </div>
                     )}
@@ -1610,20 +1630,20 @@ export default function App() {
                   <div className="w-full sm:w-[65%] p-6 sm:p-10 bg-gray-50">
                     {data.personal.summary && (
                       <div className="mb-10 bg-white p-6 rounded-xl shadow-sm border border-gray-100 avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
-                        <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase font-bold border-b-2 pb-2 mb-4 flex items-center gap-2"><User size={20} style={getAccentStyle()}/> O mně</h2>
+                        <h2 style={{ ...getHeadingStyle(), ...getAccentBorder() }} className="text-xl uppercase font-bold border-b-2 pb-2 mb-4 flex items-center gap-2"><User size={20} style={getAccentStyle()}/> {t('O mně')}</h2>
                         <p className="leading-relaxed opacity-90">{data.personal.summary}</p>
                       </div>
                     )}
 
                     {data.experience.length > 0 && (
                       <div className="mb-10 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-                        <h2 style={{ ...getHeadingStyle(), ...getAccentBorder(), pageBreakInside: 'avoid', breakInside: 'avoid' }} className="text-xl uppercase font-bold border-b-2 pb-2 mb-6 flex items-center gap-2 avoid-break"><Briefcase size={20} style={getAccentStyle()}/> Pracovní zkušenosti</h2>
+                        <h2 style={{ ...getHeadingStyle(), ...getAccentBorder(), pageBreakInside: 'avoid', breakInside: 'avoid' }} className="text-xl uppercase font-bold border-b-2 pb-2 mb-6 flex items-center gap-2 avoid-break"><Briefcase size={20} style={getAccentStyle()}/> {t('Pracovní zkušenosti')}</h2>
                         <div className="space-y-8">
                           {data.experience.map(exp => (
                             <div key={exp.id} className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                               <div className="flex flex-col sm:flex-row justify-between sm:items-center mb-1">
                                 <h3 style={getHeadingStyle()} className="text-lg font-bold">{exp.title}</h3>
-                                <span className="text-xs font-bold uppercase tracking-wider px-2 py-1 rounded bg-gray-100 mt-1 sm:mt-0" style={getAccentStyle()}>{exp.startDate} – {exp.endDate}</span>
+                                <span className="text-xs font-bold uppercase tracking-wider px-2 py-1 rounded bg-gray-100 mt-1 sm:mt-0" style={getAccentStyle()}>{exp.startDate} – {showEnd(exp.endDate)}</span>
                               </div>
                               <div className="mb-3 opacity-80 text-sm font-medium">{exp.company}</div>
                               {exp.description && <p className="leading-relaxed opacity-90">{exp.description}</p>}
@@ -1641,13 +1661,13 @@ export default function App() {
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                       {data.education.length > 0 && (
                         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-                          <h2 style={{ ...getHeadingStyle(), ...getAccentBorder(), pageBreakInside: 'avoid', breakInside: 'avoid' }} className="text-xl uppercase font-bold border-b-2 pb-2 mb-6 flex items-center gap-2 avoid-break"><GraduationCap size={20} style={getAccentStyle()}/> Vzdělání</h2>
+                          <h2 style={{ ...getHeadingStyle(), ...getAccentBorder(), pageBreakInside: 'avoid', breakInside: 'avoid' }} className="text-xl uppercase font-bold border-b-2 pb-2 mb-6 flex items-center gap-2 avoid-break"><GraduationCap size={20} style={getAccentStyle()}/> {t('Vzdělání')}</h2>
                           <div className="space-y-6">
                             {data.education.map(edu => (
                               <div key={edu.id} className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                                 <h3 style={getHeadingStyle()} className="text-base font-bold leading-tight mb-1">{edu.degree}</h3>
                                 <div className="opacity-80 text-sm mb-1 font-medium">{edu.school}</div>
-                                <span className="text-xs font-semibold opacity-70 block mb-2">{edu.startDate} – {edu.endDate}</span>
+                                <span className="text-xs font-semibold opacity-70 block mb-2">{edu.startDate} – {showEnd(edu.endDate)}</span>
                                 {edu.description && <p className="text-sm leading-relaxed opacity-90">{edu.description}</p>}
                                 {edu.achievements && edu.achievements.length > 0 && (
                                   <ul className="list-disc list-outside ml-4 mt-2 space-y-1 opacity-90 text-xs">
@@ -1662,7 +1682,7 @@ export default function App() {
 
                       {data.courses && data.courses.length > 0 && (
                         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-                          <h2 style={{ ...getHeadingStyle(), ...getAccentBorder(), pageBreakInside: 'avoid', breakInside: 'avoid' }} className="text-xl uppercase font-bold border-b-2 pb-2 mb-6 flex items-center gap-2 avoid-break"><BookOpen size={20} style={getAccentStyle()}/> Kurzy</h2>
+                          <h2 style={{ ...getHeadingStyle(), ...getAccentBorder(), pageBreakInside: 'avoid', breakInside: 'avoid' }} className="text-xl uppercase font-bold border-b-2 pb-2 mb-6 flex items-center gap-2 avoid-break"><BookOpen size={20} style={getAccentStyle()}/> {t('Kurzy')}</h2>
                           <div className="space-y-5">
                             {data.courses.map(course => (
                               <div key={course.id} className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
@@ -1706,7 +1726,7 @@ export default function App() {
                         <div className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                           <div className="flex items-center gap-3 mb-4 border-b-2 pb-2" style={getAccentBorder()}>
                             <User size={24} style={getAccentStyle()}/>
-                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">Profil</h2>
+                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">{t('Profil')}</h2>
                           </div>
                           <p className="leading-relaxed opacity-90">{data.personal.summary}</p>
                         </div>
@@ -1716,7 +1736,7 @@ export default function App() {
                         <div>
                           <div className="flex items-center gap-3 mb-4 border-b-2 pb-2 avoid-break" style={{ ...getAccentBorder() }}>
                             <Briefcase size={24} style={getAccentStyle()}/>
-                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">Pracovní zkušenosti</h2>
+                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">{t('Pracovní zkušenosti')}</h2>
                           </div>
                           <div className="space-y-6">
                             {data.experience.map(exp => (
@@ -1725,7 +1745,7 @@ export default function App() {
                                 <div className="flex justify-between items-baseline mb-1">
                                   <h3 style={getHeadingStyle()} className="text-lg font-bold">{exp.title}</h3>
                                   <span style={getAccentStyle()} className="text-sm font-medium whitespace-nowrap ml-2">
-                                    {exp.startDate} – {exp.endDate}
+                                    {exp.startDate} – {showEnd(exp.endDate)}
                                   </span>
                                 </div>
                                 <div className="mb-2 opacity-80 font-medium">{exp.company}</div>
@@ -1745,7 +1765,7 @@ export default function App() {
                         <div>
                           <div className="flex items-center gap-3 mb-4 border-b-2 pb-2 avoid-break" style={{ ...getAccentBorder() }}>
                             <GraduationCap size={24} style={getAccentStyle()}/>
-                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">Vzdělání</h2>
+                            <h2 style={getHeadingStyle()} className="text-xl uppercase font-bold tracking-widest m-0">{t('Vzdělání')}</h2>
                           </div>
                           <div className="space-y-5">
                             {data.education.map(edu => (
@@ -1754,7 +1774,7 @@ export default function App() {
                                 <div className="flex justify-between items-baseline mb-1">
                                   <h3 style={getHeadingStyle()} className="text-lg font-bold">{edu.degree}</h3>
                                   <span style={getAccentStyle()} className="text-sm font-medium whitespace-nowrap ml-2">
-                                    {edu.startDate} – {edu.endDate}
+                                    {edu.startDate} – {showEnd(edu.endDate)}
                                   </span>
                                 </div>
                                 <div className="opacity-80 font-medium">{edu.school}</div>
@@ -1775,7 +1795,7 @@ export default function App() {
                       <div className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                         <div className="flex items-center gap-3 mb-4 border-b-2 pb-2" style={getAccentBorder()}>
                           <MapPin size={20} style={getAccentStyle()}/>
-                          <h3 style={getHeadingStyle()} className="text-lg uppercase font-bold tracking-widest m-0">Kontakt</h3>
+                          <h3 style={getHeadingStyle()} className="text-lg uppercase font-bold tracking-widest m-0">{t('Kontakt')}</h3>
                         </div>
                         <div className="space-y-3 opacity-90 text-sm">
                           <div className="flex items-start gap-2">
@@ -1805,7 +1825,7 @@ export default function App() {
                         <div className="avoid-break" style={{ pageBreakInside: 'avoid', breakInside: 'avoid' }}>
                           <div className="flex items-center gap-3 mb-4 border-b-2 pb-2" style={getAccentBorder()}>
                             <Wrench size={20} style={getAccentStyle()}/>
-                            <h3 style={getHeadingStyle()} className="text-lg uppercase font-bold tracking-widest m-0">Dovednosti</h3>
+                            <h3 style={getHeadingStyle()} className="text-lg uppercase font-bold tracking-widest m-0">{t('Dovednosti')}</h3>
                           </div>
                           {renderSkills(false)}
                         </div>
@@ -1815,7 +1835,7 @@ export default function App() {
                         <div>
                           <div className="flex items-center gap-3 mb-4 border-b-2 pb-2 avoid-break" style={{ ...getAccentBorder() }}>
                             <BookOpen size={20} style={getAccentStyle()}/>
-                            <h3 style={getHeadingStyle()} className="text-lg uppercase font-bold tracking-widest m-0">Kurzy</h3>
+                            <h3 style={getHeadingStyle()} className="text-lg uppercase font-bold tracking-widest m-0">{t('Kurzy')}</h3>
                           </div>
                           <div className="space-y-4">
                             {data.courses.map(course => (
@@ -1845,7 +1865,7 @@ export default function App() {
                   return (
                     <div key={i} className="absolute left-0 w-full border-t-2 border-dashed border-red-500 flex justify-start pl-4" style={{ top: `${topPosition}px` }}>
                       <span className="bg-red-500 text-white text-[11px] font-bold px-3 py-1 rounded-b-md shadow-sm">
-                        Ořez strany {i + 1} (Konec A4 stránky)
+                        {t('Ořez strany {n} (Konec A4 stránky)', { n: i + 1 })}
                       </span>
                     </div>
                   );

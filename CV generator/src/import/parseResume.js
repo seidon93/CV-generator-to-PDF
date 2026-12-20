@@ -13,6 +13,44 @@ const HEADING_LOOKUP = new Map();
 Object.entries(SECTION_HEADINGS).forEach(([section, words]) => {
   words.forEach((w) => HEADING_LOOKUP.set(w, section));
 });
+const HEADING_KEYS = [...HEADING_LOOKUP.keys()];
+
+// Editační vzdálenost (počet překlepů) mezi dvěma slovy
+export const editDistance = (a, b) => {
+  if (a === b) return 0;
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    let diag = prev[0];
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const tmp = prev[j];
+      const swap = i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1];
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1), swap ? diag : Infinity);
+      diag = tmp;
+    }
+  }
+  return prev[b.length];
+};
+
+// Kolik překlepů se toleruje podle délky slova (krátká slova musí sedět přesně)
+const allowedTypos = (len) => (len >= 9 ? 2 : len >= 5 ? 1 : 0);
+
+/** Najde v seznamu nejpodobnější výraz s tolerancí překlepů, nebo null. */
+export const fuzzyFind = (word, candidates) => {
+  const max = allowedTypos(word.length);
+  if (!max) return null;
+  let best = null;
+  let bestDist = max + 1;
+  candidates.forEach((c) => {
+    if (Math.abs(c.length - word.length) > max || allowedTypos(c.length) === 0) return;
+    const d = editDistance(word, c);
+    if (d < bestDist) {
+      best = c;
+      bestDist = d;
+    }
+  });
+  return best;
+};
 
 let idCounter = Date.now();
 const nextId = () => {
@@ -29,6 +67,8 @@ const cleanHeading = (line) => {
   let h = line.trim();
   // „P R O F I L“ → „PROFIL“
   if (/^(?:\S\s){2,}\S$/.test(h)) h = h.replace(/\s/g, '');
+  // „PROJECTS (OPTIONAL)“, „Jazyky (volitelné)“ → poznámka v závorce se ignoruje
+  h = h.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ');
   return normalize(h)
     .replace(/[:•·|_*#=.\u2013\u2014]+/g, ' ')
     .replace(/(^|\s)-+(\s|$)/g, ' ')
@@ -45,6 +85,12 @@ export const detectHeading = (line) => {
   // „Vzdělání a kurzy“, „Skills & Tools“ → podle první části
   const first = h.split(/\s*(?:&|\/|,|\+)\s*|\s+(?:a|and|und|i|y|et|e|oraz)\s+/)[0].trim();
   if (first !== h && HEADING_LOOKUP.has(first)) return HEADING_LOOKUP.get(first);
+  // Překlepy („Pracovni zkusenosit“, „EXPERIANCE“) – jen u řádků, které vypadají jako nadpis
+  const headingLike = raw === raw.toUpperCase() || /:\s*$/.test(raw) || wordCount(h) <= 3;
+  if (headingLike) {
+    const fuzzy = fuzzyFind(h, HEADING_KEYS) || (first !== h ? fuzzyFind(first, HEADING_KEYS) : null);
+    if (fuzzy) return HEADING_LOOKUP.get(fuzzy);
+  }
   return null;
 };
 
@@ -63,6 +109,8 @@ const POINT_RE = new RegExp(
 const PRESENT_RE = new RegExp(`(^|[^a-z])(${PRESENT_WORDS.map((w) => w.replace(/[.*+?^${}()|[\]\\']/g, '\\$&')).join('|')})(?=$|[^a-z])`);
 
 const pad = (n) => String(n).padStart(2, '0');
+const MONTH_KEYS = Object.keys(MONTHS).filter((w) => w.length >= 5);
+const PRESENT_KEYS = PRESENT_WORDS.filter((w) => w.length >= 5 && !w.includes(' '));
 
 const findDatePoints = (folded) => {
   const lower = folded.toLowerCase();
@@ -84,7 +132,8 @@ const findDatePoints = (folded) => {
       month = Number(m[4]);
     } else if (m[6]) {
       year = Number(m[6]);
-      const mon = MONTHS[m[5].replace(/\.$/, '')];
+      const word = m[5].replace(/\.$/, '');
+      const mon = MONTHS[word] || MONTHS[fuzzyFind(word, MONTH_KEYS)];
       if (mon) month = mon;
       else start = m.index + m[0].lastIndexOf(m[6]);
     } else {
@@ -103,6 +152,9 @@ const stripBullet = (line) => line.replace(BULLET_RE, '').trim();
 /** Najde v řádku časové období. Vrací { start, end, rest } nebo null. */
 export const parseDateLine = (line) => {
   if (isBullet(line)) return null;
+  // Šablona s doplňovacími poli: „[Month Year] – [Present / Month Year]“
+  const placeholder = line.trim().match(/^(\[[^\]]{2,40}\])\s*[-\u2013\u2014]\s*(\[[^\]]{2,40}\])$/);
+  if (placeholder) return { start: placeholder[1], end: placeholder[2], rest: '' };
   const folded = fold(line);
   const points = findDatePoints(folded);
   if (!points.length) return null;
@@ -122,6 +174,13 @@ export const parseDateLine = (line) => {
     if (p && /^[\s\-\u2013\u2014/~.:,]*(?:do|to|until|bis|az)?[\s\-\u2013\u2014/~.:,]*$/.test(after.slice(0, p.index + p[1].length))) {
       endValue = PRESENT_LABEL;
       spanEnd = first.end + p.index + p[0].length;
+    } else {
+      // Překlep ve slově „současnost / present“ („soucastnost“, „presnet“)
+      const w = after.match(/^([\s\-\u2013\u2014/~.:,]*(?:do|to|until|bis|az)?[\s\-\u2013\u2014/~.:,]*)([a-z']{5,})/);
+      if (w && /[-\u2013\u2014]|do|to|bis|az/.test(w[1]) && fuzzyFind(w[2], PRESENT_KEYS)) {
+        endValue = PRESENT_LABEL;
+        spanEnd = first.end + w[0].length;
+      }
     }
   }
   // „od 2019“, „seit 2019“, „since 2019“ – začátek bez konce znamená trvající
@@ -151,7 +210,7 @@ export const parseDateLine = (line) => {
 // ---------- Osobní údaje ----------
 
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
-const PHONE_RE = /(?:\+|00)?\(?\d[\d\s().\/-]{7,}\d/g;
+const PHONE_RE = /(?:\+|00)?\(?\d[\d\s()./-]{7,}\d/g;
 const URL_RE = /((?:https?:\/\/|www\.)[^\s,;|<>"']+|(?:linkedin\.com|github\.com|gitlab\.com|behance\.net|dribbble\.com|stackoverflow\.com|xing\.com)\/[^\s,;|<>"']+)/gi;
 
 const LINK_TYPES = [
@@ -206,6 +265,10 @@ const splitName = (full) => {
 
 // „e-mail | telefon | město“ → samostatné části
 const splitContactLine = (line) => line.split(/\s+[|•·▪]\s+|\s*\|\s*/).map((s) => s.trim()).filter((s) => s && !/^[|•·▪]$/.test(s));
+
+// „Brno, Česko“, „City, Country“, „Praha 4“ – vypadá jako místo, ne jako pracovní pozice
+const isPlaceLike = (line) => wordCount(line) <= 5
+  && (/^\p{Lu}[\p{L}.' -]*,\s*\p{Lu}[\p{L}.' -]*$/u.test(line.trim()) || /\b\d{3}\s?\d{2}\b/.test(line));
 
 const parsePersonal = (rawHeaderLines, rawContactLines, fullText) => {
   const headerLines = rawHeaderLines.flatMap(splitContactLine);
@@ -262,7 +325,7 @@ const parsePersonal = (rawHeaderLines, rawContactLines, fullText) => {
 
   const used = new Set(nameIndex >= 0 ? [nameIndex] : []);
   if (!personal.title && nameIndex >= 0) {
-    const next = candidates.findIndex((c, i) => i > nameIndex && c.fromHeader && wordCount(c.line) <= 8
+    const next = candidates.findIndex((c, i) => i > nameIndex && c.fromHeader && wordCount(c.line) <= 8 && !isPlaceLike(c.line)
       && !/\d{3}/.test(c.line) && !(/,/.test(c.line) && /\d/.test(c.line)));
     if (next >= 0 && next <= nameIndex + 2) {
       personal.title = candidates[next].line.replace(/^[|•·\-–\s]+|[|•·\-–\s]+$/g, '');
@@ -304,12 +367,13 @@ const groupEntries = (lines, hintRe) => {
     entries.push(cur);
     return cur;
   };
-  const dateFirst = lines.length > 0 && !!parseDateLine(lines[0]);
+  const firstLine = lines.find((l) => l !== '');
+  const dateFirst = !!firstLine && !!parseDateLine(firstLine);
   // Začíná na řádku i nový záznam? Ano, pokud do dvou řádků následuje datum.
   // Když je ale hned další řádek „Pozice – Firma“, začíná záznam až tam a řádek i patří k předchozímu.
   const nextDateWithin = (i) => {
     for (let j = i + 1; j <= i + 2 && j < lines.length; j += 1) {
-      if (isBullet(lines[j])) return false;
+      if (lines[j] === '' || isBullet(lines[j])) return false;
       if (parseDateLine(lines[j])) {
         return !(j === i + 2 && splitCombined(lines[i + 1], hintRe).length === 2);
       }
@@ -317,7 +381,15 @@ const groupEntries = (lines, hintRe) => {
     return false;
   };
 
+  let afterBlank = false;
   lines.forEach((line, i) => {
+    // Prázdný řádek odděluje záznamy (důležité hlavně u CV bez letopočtů)
+    if (line === '') {
+      afterBlank = true;
+      return;
+    }
+    const startsAfterBlank = afterBlank;
+    afterBlank = false;
     if (isBullet(line)) {
       if (!cur) newEntry();
       const text = stripBullet(line);
@@ -335,7 +407,8 @@ const groupEntries = (lines, hintRe) => {
       return;
     }
     const words = wordCount(line);
-    if (!cur) {
+    if (!cur || (startsAfterBlank && !dateFirst && words <= 12
+      && (cur.body.length || cur.bullets.length || cur.headers.length >= 2 || cur.dates))) {
       newEntry().headers.push(...splitCombined(line, hintRe));
       return;
     }
@@ -357,7 +430,8 @@ const groupEntries = (lines, hintRe) => {
 };
 
 const toHeaderPair = (headers, hintRe) => {
-  if (headers.length >= 2) return [headers[0], headers.slice(1).join(', ')];
+  // „Firma | Město, Země“ → město se do názvu firmy nepřebírá
+  if (headers.length >= 2) return [headers[0], headers[1].split(/\s+\|\s+/)[0]];
   if (headers.length === 1) {
     const parts = splitCombined(headers[0], hintRe);
     return [parts[0], parts[1] || ''];
@@ -401,8 +475,8 @@ const splitItems = (line) => {
   let depth = 0;
   let buf = '';
   for (const ch of line) {
-    if (ch === '(' || ch === '[') depth += 1;
-    if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+    if (ch === '(') depth += 1;
+    if (ch === ')') depth = Math.max(0, depth - 1);
     if (depth === 0 && /[,;|•·▪●]/.test(ch)) {
       items.push(buf);
       buf = '';
@@ -456,7 +530,8 @@ const parseSkills = (lines, defaultLevel = 70) => {
         .replace(/^[\s\-–—:]+|[\s\-–—:,(]+$/g, '')
         .replace(/\s{2,}/g, ' ')
         .trim();
-      name = name.replace(/\(\s*$/, '').trim();
+      name = name.replace(/\(\s*$/, '').replace(/[[\]]/g, '')
+        .replace(/^(e\.\s?g\.|eg\.|nap[rř]\.|z\.\s?b\.|np\.|i\.\s?e\.)\s*/i, '').trim();
       if (!name || name.length > 40 || wordCount(name) > 5) return;
       const key = name.toLowerCase();
       if (seen.has(key)) return;
@@ -503,12 +578,19 @@ export const splitSections = (text) => {
     .split('\n')
     .flatMap((l) => l.replace(/\t/g, '   ').split(/\s{3,}/))
     .map((l) => l.replace(/\u00a0/g, ' ').trim())
-    .filter(Boolean);
+    // Ozdobné oddělovače („-----“, „=====“, „* * *“) nenesou žádný obsah
+    .filter((l) => !/^[\s\-=_*~•·.#|+\u2013\u2014\u2500-\u257F]{3,}$/.test(l))
+    // Více prázdných řádků za sebou = jeden oddělovač
+    .filter((l, i, arr) => l !== '' || (i > 0 && arr[i - 1] !== ''));
 
   const buckets = { header: [], summary: [], experience: [], education: [], skills: [], languages: [], courses: [], contact: [], ignore: [] };
   const found = new Set();
   let current = 'header';
   lines.forEach((line) => {
+    if (line === '') {
+      buckets[current].push('');
+      return;
+    }
     if (current === 'header' && DOC_TITLES.has(cleanHeading(line))) return;
     const heading = detectHeading(line);
     if (heading) {
@@ -537,6 +619,9 @@ export const splitSections = (text) => {
 export const parseResumeText = (text) => {
   const { buckets, found } = splitSections(text || '');
   const language = detectLanguage(text || '');
+  // Prázdné řádky potřebuje jen dělení zkušeností a vzdělání na záznamy
+  const nonEmpty = (arr) => arr.filter((l) => l !== '');
+  ['header', 'contact', 'summary', 'skills', 'languages', 'courses'].forEach((k) => { buckets[k] = nonEmpty(buckets[k]); });
   const { personal, customLinks } = parsePersonal(buckets.header, buckets.contact, text || '');
 
   const summaryText = buckets.summary.map(stripBullet).join(' ').trim();

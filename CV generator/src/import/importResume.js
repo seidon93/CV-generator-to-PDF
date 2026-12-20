@@ -23,7 +23,7 @@ export const importResume = async (file, { useAI = false, apiKey = '' } = {}) =>
       return { format: read.format, method: 'ai', language: result.language, data: result.data, warnings };
     } catch (err) {
       if (!hasText) throw err;
-      warnings.push(`AI rozpoznání se nepovedlo (${err.message}) Použilo se offline rozpoznání.`);
+      warnings.push({ text: 'AI rozpoznání se nepovedlo. Použilo se offline rozpoznání.', detail: err.message });
     }
   }
 
@@ -35,7 +35,7 @@ export const importResume = async (file, { useAI = false, apiKey = '' } = {}) =>
 
   const result = parseResumeText(read.text);
   if (result.sectionsFound.length === 0) {
-    warnings.push('V dokumentu se nenašly žádné nadpisy sekcí, takže se podařilo převzít jen kontaktní údaje. Pro přesnější výsledek zkuste rozpoznání pomocí AI.');
+    warnings.push({ text: 'V dokumentu se nenašly žádné nadpisy sekcí, takže se podařilo převzít jen kontaktní údaje. Pro přesnější výsledek zkuste rozpoznání pomocí AI.' });
   }
   return { format: read.format, method: 'offline', language: result.language, data: result.data, warnings };
 };

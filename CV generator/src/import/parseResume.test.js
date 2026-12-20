@@ -171,3 +171,78 @@ test('pozice a firma na jednom řádku bez odrážek', () => {
   expect(data.experience[0].description).toMatch(/onboarding/);
   expect(data.experience[1]).toMatchObject({ title: 'UX Designer', company: 'Allegro', startDate: '2018-09', endDate: '2022-02' });
 });
+
+const TEMPLATE_CV = `FIRST NAME LAST NAME
+City, Country | +420 123 456 789 | email@example.com
+LinkedIn: linkedin.com/in/yourprofile | Portfolio/GitHub: github.com/yourprofile
+
+--------------------------------------------------------------------------------
+PROFESSIONAL SUMMARY
+--------------------------------------------------------------------------------
+Detail-oriented and results-driven [Your Job Title] with [X] years of experience
+in [key field/industry].
+
+--------------------------------------------------------------------------------
+WORK EXPERIENCE
+--------------------------------------------------------------------------------
+[Job Title]
+[Company Name] | [City, Country]
+[Month Year] – [Present / Month Year]
+- Led [project or initiative], resulting in [measurable outcome].
+- Managed [process/team/budget].
+
+[Previous Job Title]
+[Company Name] | [City, Country]
+[Month Year] – [Month Year]
+- Assisted with [responsibility].
+
+--------------------------------------------------------------------------------
+EDUCATION
+--------------------------------------------------------------------------------
+[Degree, e.g., Bachelor of Science in Economics / Informatics]
+[University Name] | [City, Country]
+[Month Year] – [Month Year]
+- Relevant coursework: [Course 1], [Course 2]
+
+--------------------------------------------------------------------------------
+SKILLS
+--------------------------------------------------------------------------------
+- Technical Skills: [e.g., Microsoft Excel, Power Query, Power BI, SQL, Python]
+- Languages: Czech (Native), English (C1 – Advanced / B2 – Upper-Intermediate)
+- Soft Skills: Analytical thinking, Problem-solving
+
+--------------------------------------------------------------------------------
+CERTIFICATIONS & COURSES (OPTIONAL)
+--------------------------------------------------------------------------------
+- [Certification Name] – [Issuing Organization] ([Year])
+
+--------------------------------------------------------------------------------
+PROJECTS (OPTIONAL)
+--------------------------------------------------------------------------------
+[Project Name]
+- Brief 1–2 line description of what you built.`;
+
+test('šablona s oddělovači, hranatými závorkami a bez letopočtů', () => {
+  const { data } = parseResumeText(TEMPLATE_CV);
+  expect(data.personal).toMatchObject({ address: 'City, Country', title: '', phone: '+420 123 456 789', email: 'email@example.com' });
+  expect(data.personal.summary).not.toMatch(/---/);
+  expect(data.experience).toHaveLength(2);
+  expect(data.experience[0]).toMatchObject({ title: '[Job Title]', company: '[Company Name]' });
+  expect(data.experience[0].achievements).toHaveLength(2);
+  expect(data.experience[0]).toMatchObject({ startDate: '[Month Year]', endDate: '[Present / Month Year]', description: '' });
+  expect(data.experience[1]).toMatchObject({ title: '[Previous Job Title]' });
+  expect(data.education).toHaveLength(1);
+  expect(data.education[0].school).toBe('[University Name]');
+  const names = data.skills.map((s) => s.name);
+  expect(names).toEqual(expect.arrayContaining(['Microsoft Excel', 'Power BI', 'Python', 'Czech', 'English', 'Analytical thinking']));
+  expect(data.courses.map((c) => c.name)).toEqual(['[Certification Name]']);
+});
+
+test('toleruje překlepy a chybějící diakritiku', () => {
+  const cv = 'Jana Nová\n\nPRACOVNI ZKUSENOSIT\nUcetni\nFirma s.r.o.\nunor 2019 – soucastnost\n\nVZDELANI\nObchodni akademie\n2012 – 2016\n\nDovednsoti\nExcel, Pohoda\n\nEXPERIANCE\nClerk\nShop Ltd.\nFebuary 2010 – Decmber 2011';
+  const { data } = parseResumeText(cv);
+  expect(data.experience[0]).toMatchObject({ title: 'Ucetni', company: 'Firma s.r.o.', startDate: '2019-02', endDate: 'Současnost' });
+  expect(data.experience[1]).toMatchObject({ title: 'Clerk', company: 'Shop Ltd.', startDate: '2010-02', endDate: '2011-12' });
+  expect(data.education[0]).toMatchObject({ school: 'Obchodni akademie', startDate: '2012', endDate: '2016' });
+  expect(data.skills.map((s) => s.name)).toEqual(['Excel', 'Pohoda']);
+});

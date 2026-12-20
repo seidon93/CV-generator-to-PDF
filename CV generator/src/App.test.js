@@ -50,3 +50,16 @@ test('import textového životopisu vyplní sekce', async () => {
   expect(screen.getByDisplayValue('Malá')).toBeInTheDocument();
   expect(screen.queryByDisplayValue('Jan')).not.toBeInTheDocument();
 });
+
+test('přepnutí jazyka přeloží aplikaci a zapamatuje se', () => {
+  localStorage.clear();
+  render(<App />);
+  expect(screen.getAllByText('Adresa').length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole('button', { name: /Jazyk aplikace/ }));
+  fireEvent.click(screen.getByRole('option', { name: /English/ }));
+  expect(screen.getAllByText('Address').length).toBeGreaterThan(0);
+  expect(screen.queryByText('Adresa')).toBeNull();
+  expect(screen.getAllByText(/Present/).length).toBeGreaterThan(0);
+  expect(localStorage.getItem('cv-generator-ui-lang')).toBe('en');
+  expect(document.documentElement.lang).toBe('en');
+});
