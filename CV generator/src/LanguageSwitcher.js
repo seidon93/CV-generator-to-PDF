@@ -49,9 +49,34 @@ const FlagGB = ({ clipId }) => (
   </g>
 );
 
+const FlagUS = () => (
+  <>
+    {Array.from({ length: 13 }, (_, i) => (
+      <rect key={i} y={(i * 4) / 13} width="6" height={4 / 13 + 0.01} fill={i % 2 ? '#fff' : '#B22234'} />
+    ))}
+    <rect width="2.4" height={(4 * 7) / 13} fill="#3C3B6E" />
+    {[0.3, 0.75, 1.2, 1.65].map((y, r) => [0.3, 0.75, 1.2, 1.65, 2.1].filter((_, c) => (r + c) % 2 === 0).map((x) => (
+      <circle key={`${x}-${y}`} cx={x} cy={y} r="0.11" fill="#fff" />
+    )))}
+  </>
+);
+
+const Vertical = ({ colors }) => (
+  <>
+    {colors.map((c, i) => <rect key={c} x={i * 2} width="2.01" height="4" fill={c} />)}
+  </>
+);
+
+const FlagES = () => (
+  <>
+    <rect width="6" height="4" fill="#AA151B" />
+    <rect y="1" width="6" height="2" fill="#F1BF00" />
+  </>
+);
+
 export const Flag = ({ code, className = '' }) => {
   const clipId = `flag-${useId().replace(/:/g, '')}`;
-  const body = { cs: <FlagCZ />, sk: <FlagSK />, de: <FlagDE />, pl: <FlagPL />, en: <FlagGB clipId={clipId} /> }[code];
+  const body = { cs: <FlagCZ />, sk: <FlagSK />, de: <FlagDE />, pl: <FlagPL />, en: <FlagGB clipId={clipId} />, us: <FlagUS />, es: <FlagES />, it: <Vertical colors={['#009246', '#fff', '#CE2B37']} />, fr: <Vertical colors={['#0055A4', '#fff', '#EF4135']} /> }[code];
   return (
     <svg viewBox="0 0 6 4" preserveAspectRatio="none" className={`w-5 h-[14px] rounded-sm ring-1 ring-black/15 shrink-0 overflow-hidden ${className}`} aria-hidden="true">
       {body}
@@ -92,7 +117,7 @@ export default function LanguageSwitcher({ lang, onChange, label }) {
         <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <ul role="listbox" aria-label={label} className="absolute left-0 mt-1 w-44 bg-white rounded-lg shadow-xl border border-gray-200 py-1 z-50">
+        <ul role="listbox" aria-label={label} className="absolute left-0 mt-1 w-52 bg-white rounded-lg shadow-xl border border-gray-200 py-1 z-50">
           {LANGUAGES.map((l) => (
             <li key={l.code}>
               <button

@@ -1,15 +1,30 @@
 // Překlady aplikace. Klíčem je původní český text, hodnoty jsou [en, sk, de, pl].
 // Když překlad chybí, zobrazí se český text.
 
+import { ES, IT, FR } from './i18n-extra';
+
 export const LANGUAGES = [
   { code: 'cs', short: 'CZ', name: 'Čeština' },
-  { code: 'en', short: 'EN', name: 'English' },
+  { code: 'en', short: 'GB', name: 'English (UK)' },
+  { code: 'us', short: 'US', name: 'English (US)' },
   { code: 'sk', short: 'SK', name: 'Slovenčina' },
   { code: 'de', short: 'DE', name: 'Deutsch' },
   { code: 'pl', short: 'PL', name: 'Polski' },
+  { code: 'es', short: 'ES', name: 'Español' },
+  { code: 'it', short: 'IT', name: 'Italiano' },
+  { code: 'fr', short: 'FR', name: 'Français' },
 ];
 
 const ORDER = ['en', 'sk', 'de', 'pl'];
+const EXTRA = { es: ES, it: IT, fr: FR };
+
+// Americká angličtina: britský překlad + jiný pravopis a „resume“ místo „CV“
+const US_WORDS = [
+  [/\bColours\b/g, 'Colors'], [/\bColour\b/g, 'Color'],
+  [/\brecognise/g, 'recognize'], [/\bCV Generator\b/g, 'Resume Builder'],
+  [/(^|[.!?–] )CV\b/g, '$1Resume'], [/\bCVs\b/g, 'resumes'], [/\bCV\b/g, 'resume'],
+];
+export const toUS = (text) => US_WORDS.reduce((out, [re, to]) => out.replace(re, to), text);
 
 const DICT = {
   // ---------- Hlavička ----------
@@ -224,20 +239,18 @@ const DICT = {
 
 /** Vrátí překladovou funkci t(text, params) pro daný jazyk. */
 export const makeT = (lang) => {
-  const idx = ORDER.indexOf(lang);
+  const idx = ORDER.indexOf(lang === 'us' ? 'en' : lang);
+  const extra = EXTRA[lang];
   return (text, params) => {
     let out = text;
-    if (idx >= 0 && DICT[text] && DICT[text][idx]) out = DICT[text][idx];
+    if (extra && extra[text]) out = extra[text];
+    else if (idx >= 0 && DICT[text] && DICT[text][idx]) out = DICT[text][idx];
+    if (lang === 'us' && out !== text) out = toUS(out);
     if (params) Object.entries(params).forEach(([k, v]) => { out = out.replace(`{${k}}`, v); });
     return out;
   };
 };
 
 // Slova pro „probíhá dodnes“ ve všech podporovaných jazycích (pro překlad data konce)
-const PRESENT_VARIANTS = new Set(['současnost', 'soucasnost', 'present', 'súčasnosť', 'sucasnost', 'heute', 'obecnie', 'dosud', 'now', 'today', 'doteraz', 'aktuell']);
+const PRESENT_VARIANTS = new Set(['současnost', 'soucasnost', 'present', 'súčasnosť', 'sucasnost', 'heute', 'obecnie', 'dosud', 'now', 'today', 'doteraz', 'aktuell', 'actualidad', 'presente', 'oggi', 'aujourd’hui', "aujourd'hui"]);
 export const isPresent = (value) => PRESENT_VARIANTS.has((value || '').trim().toLowerCase());
-
-export const detectBrowserLanguage = () => {
-  const nav = (typeof navigator !== 'undefined' && (navigator.language || '')).slice(0, 2).toLowerCase();
-  return LANGUAGES.some((l) => l.code === nav) ? nav : 'cs';
-};

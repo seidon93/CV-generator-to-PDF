@@ -56,10 +56,27 @@ test('přepnutí jazyka přeloží aplikaci a zapamatuje se', () => {
   render(<App />);
   expect(screen.getAllByText('Adresa').length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole('button', { name: /Jazyk aplikace/ }));
-  fireEvent.click(screen.getByRole('option', { name: /English/ }));
+  fireEvent.click(screen.getByRole('option', { name: /English \(UK\)/ }));
   expect(screen.getAllByText('Address').length).toBeGreaterThan(0);
   expect(screen.queryByText('Adresa')).toBeNull();
   expect(screen.getAllByText(/Present/).length).toBeGreaterThan(0);
   expect(localStorage.getItem('cv-generator-ui-lang')).toBe('en');
   expect(document.documentElement.lang).toBe('en');
+});
+
+test('každý jazyk má všechny překlady', () => {
+  const { makeT } = require('./i18n');
+  const extra = require('./i18n-extra');
+  const keys = Object.keys(extra.ES);
+  ['IT', 'FR'].forEach((l) => expect(Object.keys(extra[l]).sort()).toEqual([...keys].sort()));
+  // Angličtina, němčina a polština musí mít překlad u každého textu, který se v nich liší
+  ['en', 'de', 'pl'].forEach((code) => {
+    const t = makeT(code);
+    const missing = keys.filter((k) => t(k) === k && /[ěščřžýáíéůú]/i.test(k));
+    expect({ code, missing }).toEqual({ code, missing: [] });
+  });
+  expect(makeT('us')('Barvy')).toBe('Colors');
+  expect(makeT('us')('Importovat životopis')).toBe('Import resume');
+  expect(makeT('es')('Adresa')).toBe('Dirección');
+  expect(makeT('fr')('Současnost')).toBe('Aujourd’hui');
 });
