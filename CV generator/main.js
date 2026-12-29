@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, net, shell } = require('electron');
 const path = require('path');
 
 // Vývojový režim: ELECTRON_START_URL=http://localhost:3000 (nastavuje skript electron-dev)
@@ -13,6 +13,7 @@ function createWindow() {
       // Aplikace nepotřebuje přístup k Node.js, proto zůstává v bezpečném režimu
       nodeIntegration: false,
       contextIsolation: true,
+      preload: path.join(__dirname, 'preload.js'),
     },
     autoHideMenuBar: true, // Schová horní lištu menu
   });
@@ -29,6 +30,44 @@ function createWindow() {
     return { action: 'deny' };
   });
 }
+
+// Načtení stránky s inzerátem. Dělá ho hlavní proces, protože stránka aplikace na cizí weby nesmí (CORS).
+const MAX_PAGE_BYTES = 5 * 1024 * 1024;
+const isPrivateHost = (host) => /^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|\[)/i.test(host)
+  || !host.includes('.');
+
+const checkUrl = (rawUrl) => {
+  const url = new URL(String(rawUrl));
+  if (!/^https?:$/.test(url.protocol) || isPrivateHost(url.hostname)) throw new Error('blocked');
+  return url.href;
+};
+
+ipcMain.handle('fetch-job-ad', async (_event, rawUrl) => {
+  try {
+    const res = await net.fetch(checkUrl(rawUrl), {
+      credentials: 'omit',
+      signal: AbortSignal.timeout(20000),
+      headers: { Accept: 'text/html,application/xhtml+xml' },
+    });
+    checkUrl(res.url || rawUrl); // i po přesměrování
+    if (!res.ok || !/text\/|xhtml/.test(res.headers.get('content-type') || '')) return { ok: false };
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of res.body) {
+      size += chunk.length;
+      if (size > MAX_PAGE_BYTES) return { ok: false };
+      chunks.push(chunk);
+    }
+    const buffer = Buffer.concat(chunks);
+    const charset = /charset=["']?([\w-]+)/i.exec(res.headers.get('content-type') || '')
+      || /<meta[^>]+charset=["']?([\w-]+)/i.exec(buffer.subarray(0, 4096).toString('latin1'));
+    let html;
+    try { html = new TextDecoder(charset ? charset[1] : 'utf-8').decode(buffer); } catch { html = buffer.toString('utf8'); }
+    return { ok: true, html };
+  } catch {
+    return { ok: false };
+  }
+});
 
 app.whenReady().then(createWindow);
 

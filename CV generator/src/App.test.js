@@ -80,3 +80,19 @@ test('každý jazyk má všechny překlady', () => {
   expect(makeT('es')('Adresa')).toBe('Dirección');
   expect(makeT('fr')('Současnost')).toBe('Aujourd’hui');
 });
+
+test('přizpůsobení inzerátu ukáže známky, změní životopis a jde vrátit', async () => {
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: /Přizpůsobit/ }));
+  fireEvent.change(screen.getByLabelText('Nebo vložte text inzerátu'), {
+    target: { value: `Hledáme vývojáře. Požadujeme React, Docker a Kotlin. ${'Nabízíme zázemí. '.repeat(20)}` },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Porovnat/ }));
+  await screen.findByTestId('score-pair');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Kotlin' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Použít úpravy' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getAllByText('Kotlin').length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Vrátit původní' }));
+  expect(screen.queryByText('Kotlin')).toBeNull();
+});

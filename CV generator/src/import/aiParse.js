@@ -1,13 +1,8 @@
 // Rozpoznání životopisu pomocí Claude API (volitelné, potřebuje vlastní API klíč)
-import Anthropic, {
-  AuthenticationError, PermissionDeniedError, RateLimitError, BadRequestError,
-  PaymentRequiredError, APIConnectionError, APIError,
-} from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { PRESENT_LABEL } from './parseResume';
-
-const MODEL = 'claude-opus-5-5';
+import { MODEL, AI_DEFAULTS, createClient, friendlyError } from '../ai/client';
 
 const DateField = z.string().describe('Datum ve tvaru YYYY-MM, nebo jen YYYY, pokud měsíc není uveden. Prázdný řetězec, pokud chybí. Pro probíhající období použij PRESENT.');
 
@@ -90,26 +85,12 @@ const toAppData = (r) => ({
   courses: r.courses.filter((c) => c.name).map((c) => ({ id: id(), name: c.name, institution: c.institution, year: c.year })),
 });
 
-const friendlyError = (err) => {
-  if (err instanceof AuthenticationError) return 'API klíč je neplatný. Zkontrolujte ho v nastavení importu.';
-  if (err instanceof PermissionDeniedError) return 'Tento API klíč nemá oprávnění k modelu Claude.';
-  if (err instanceof PaymentRequiredError) return 'Na účtu Claude Console nejsou kredity. Dobijte je v sekci Billing.';
-  if (err instanceof RateLimitError) return 'Příliš mnoho požadavků na Claude API. Zkuste to za chvíli znovu.';
-  if (err instanceof BadRequestError) {
-    if (/credit balance/i.test(err.message)) return 'Na účtu Claude Console nejsou kredity. Dobijte je v sekci Billing.';
-    return `Claude API požadavek odmítlo: ${err.message}`;
-  }
-  if (err instanceof APIConnectionError) return 'Nepodařilo se spojit s Claude API. Zkontrolujte připojení k internetu.';
-  if (err instanceof APIError) return `Chyba Claude API (${err.status}): ${err.message}`;
-  return err.message || 'Neznámá chyba při rozpoznávání pomocí AI.';
-};
-
 /**
  * Pošle životopis Claudovi a vrátí { language, data } ve formátu aplikace.
  * PDF se posílá celé (Claude vidí i rozložení), ostatní formáty jako text.
  */
 export const parseResumeWithAI = async ({ apiKey, text, pdfBase64 }) => {
-  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  const client = createClient(apiKey);
   const content = pdfBase64
     ? [
       { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdfBase64 } },
@@ -122,8 +103,7 @@ export const parseResumeWithAI = async ({ apiKey, text, pdfBase64 }) => {
     response = await client.beta.messages.parse({
       model: MODEL,
       max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      ...AI_DEFAULTS,
       system: SYSTEM_PROMPT,
       output_config: { effort: 'low', format: betaZodOutputFormat(ResumeSchema) },
       messages: [{ role: 'user', content }],

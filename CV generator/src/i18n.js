@@ -2,6 +2,7 @@
 // Když překlad chybí, zobrazí se český text.
 
 import { ES, IT, FR } from './i18n-extra';
+import { JOBS, JOBS_ORDER } from './i18n-jobs';
 
 export const LANGUAGES = [
   { code: 'cs', short: 'CZ', name: 'Čeština' },
@@ -21,7 +22,7 @@ const EXTRA = { es: ES, it: IT, fr: FR };
 // Americká angličtina: britský překlad + jiný pravopis a „resume“ místo „CV“
 const US_WORDS = [
   [/\bColours\b/g, 'Colors'], [/\bColour\b/g, 'Color'],
-  [/\brecognise/g, 'recognize'], [/\bCV Generator\b/g, 'Resume Builder'],
+  [/\brecognise/g, 'recognize'], [/\bOrganisational\b/g, 'Organizational'], [/\blicence\b/g, 'license'], [/\bCV Generator\b/g, 'Resume Builder'],
   [/(^|[.!?–] )CV\b/g, '$1Resume'], [/\bCVs\b/g, 'resumes'], [/\bCV\b/g, 'resume'],
 ];
 export const toUS = (text) => US_WORDS.reduce((out, [re, to]) => out.replace(re, to), text);
@@ -227,7 +228,7 @@ const DICT = {
   'Soubor neobsahuje žádný text.': ['The file contains no text.', 'Súbor neobsahuje žiadny text.', 'Die Datei enthält keinen Text.', 'Plik nie zawiera tekstu.'],
   'V dokumentu se nenašly žádné nadpisy sekcí, takže se podařilo převzít jen kontaktní údaje. Pro přesnější výsledek zkuste rozpoznání pomocí AI.': ['No section headings were found in the document, so only contact details were taken. For a better result, try AI recognition.', 'V dokumente sa nenašli žiadne nadpisy sekcií, takže sa podarilo prevziať len kontaktné údaje. Pre presnejší výsledok skúste rozpoznanie pomocou AI.', 'Im Dokument wurden keine Abschnittsüberschriften gefunden, daher wurden nur Kontaktdaten übernommen. Für ein genaueres Ergebnis versuchen Sie die KI-Erkennung.', 'W dokumencie nie znaleziono nagłówków sekcji, więc przejęto tylko dane kontaktowe. Aby uzyskać lepszy wynik, spróbuj rozpoznawania AI.'],
   'AI rozpoznání se nepovedlo. Použilo se offline rozpoznání.': ['AI recognition failed. Offline recognition was used instead.', 'AI rozpoznanie zlyhalo. Použilo sa offline rozpoznanie.', 'Die KI-Erkennung ist fehlgeschlagen. Es wurde die Offline-Erkennung verwendet.', 'Rozpoznawanie AI nie powiodło się. Użyto rozpoznawania offline.'],
-  'API klíč je neplatný. Zkontrolujte ho v nastavení importu.': ['The API key is invalid. Check it in the import settings.', 'API kľúč je neplatný. Skontrolujte ho v nastaveniach importu.', 'Der API-Schlüssel ist ungültig. Prüfen Sie ihn in den Importeinstellungen.', 'Klucz API jest nieprawidłowy. Sprawdź go w ustawieniach importu.'],
+  'API klíč je neplatný. Zkontrolujte ho prosím.': ['The API key is invalid. Please check it.', 'API kľúč je neplatný. Skontrolujte ho prosím.', 'Der API-Schlüssel ist ungültig. Bitte prüfen Sie ihn.', 'Klucz API jest nieprawidłowy. Sprawdź go.'],
   'Tento API klíč nemá oprávnění k modelu Claude.': ['This API key has no access to the Claude model.', 'Tento API kľúč nemá oprávnenie k modelu Claude.', 'Dieser API-Schlüssel hat keinen Zugriff auf das Claude-Modell.', 'Ten klucz API nie ma dostępu do modelu Claude.'],
   'Na účtu Claude Console nejsou kredity. Dobijte je v sekci Billing.': ['There are no credits on the Claude Console account. Top up under Billing.', 'Na účte Claude Console nie sú kredity. Dobite ich v sekcii Billing.', 'Im Claude-Console-Konto ist kein Guthaben. Laden Sie es unter Billing auf.', 'Na koncie Claude Console nie ma kredytów. Doładuj je w sekcji Billing.'],
   'Příliš mnoho požadavků na Claude API. Zkuste to za chvíli znovu.': ['Too many requests to the Claude API. Try again in a moment.', 'Príliš veľa požiadaviek na Claude API. Skúste to o chvíľu znova.', 'Zu viele Anfragen an die Claude API. Versuchen Sie es gleich noch einmal.', 'Zbyt wiele żądań do Claude API. Spróbuj ponownie za chwilę.'],
@@ -241,9 +242,11 @@ const DICT = {
 export const makeT = (lang) => {
   const idx = ORDER.indexOf(lang === 'us' ? 'en' : lang);
   const extra = EXTRA[lang];
+  const jobsIdx = JOBS_ORDER.indexOf(lang === 'us' ? 'en' : lang);
   return (text, params) => {
     let out = text;
-    if (extra && extra[text]) out = extra[text];
+    if (jobsIdx >= 0 && JOBS[text]) out = JOBS[text][jobsIdx];
+    else if (extra && extra[text]) out = extra[text];
     else if (idx >= 0 && DICT[text] && DICT[text][idx]) out = DICT[text][idx];
     if (lang === 'us' && out !== text) out = toUS(out);
     if (params) Object.entries(params).forEach(([k, v]) => { out = out.replace(`{${k}}`, v); });

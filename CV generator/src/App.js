@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import LanguageSwitcher from './LanguageSwitcher';
 import { makeT, isPresent, LANGUAGES } from './i18n';
 import ImportDialog from './import/ImportDialog';
+import TailorDialog from './jobs/TailorDialog';
+import JobSearchDialog from './jobs/JobSearchDialog';
 import { 
   Download, 
   Upload, 
@@ -22,7 +24,9 @@ import {
   Mail,
   MapPin,
   Link2,
-  FilePlus
+  FilePlus,
+  Wand2,
+  Search
 } from 'lucide-react';
 
 const initialData = {
@@ -125,6 +129,7 @@ const initialData = {
 
 const STORAGE_KEY = 'cv-generator-data';
 const THEME_STORAGE_KEY = 'cv-generator-theme';
+const BEFORE_TAILOR_STORAGE_KEY = 'cv-generator-before-tailor';
 const UI_LANG_STORAGE_KEY = 'cv-generator-ui-lang';
 const loadUiLang = () => {
   const saved = localStorage.getItem(UI_LANG_STORAGE_KEY);
@@ -156,6 +161,16 @@ const loadSavedData = () => {
     return saved ? mergeWithDefaults(JSON.parse(saved)) : initialData;
   } catch {
     return initialData;
+  }
+};
+
+// Životopis před posledním přizpůsobením, aby šlo změnu vrátit i po restartu
+const loadBeforeTailor = () => {
+  try {
+    const saved = localStorage.getItem(BEFORE_TAILOR_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    return null;
   }
 };
 
@@ -200,6 +215,10 @@ export default function App() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [showGuides, setShowGuides] = useState(true); 
   const [showImport, setShowImport] = useState(false);
+  const [tailorUrl, setTailorUrl] = useState(null); // null = okno je zavřené
+  const [showSearch, setShowSearch] = useState(false);
+  const [jobSearch, setJobSearch] = useState({ keywords: '', area: '', jobs: null });
+  const [beforeTailor, setBeforeTailor] = useState(loadBeforeTailor);
   const [lang, setLang] = useState(loadUiLang);
   const t = useMemo(() => makeT(lang), [lang]);
   // „Současnost“ uložené v datech se v náhledu zobrazí v jazyce aplikace
@@ -232,6 +251,7 @@ export default function App() {
   const handleNewResume = () => {
     if (window.confirm(t('Opravdu začít nový prázdný životopis? Aktuální údaje se smažou (vzhled zůstane). Pokud je chcete zachovat, nejdřív je uložte tlačítkem „Uložit JSON“.'))) {
       setData(prev => createEmptyData(prev.design));
+      rememberBeforeTailor(null);
     }
   };
 
@@ -308,7 +328,34 @@ export default function App() {
         return { ...empty, ...result.data, personal: { ...empty.personal, ...result.data.personal }, design: prev.design };
       });
     }
+    rememberBeforeTailor(null);
     setShowImport(false);
+  };
+
+  const rememberBeforeTailor = (value) => {
+    setBeforeTailor(value);
+    localStorage.removeItem(BEFORE_TAILOR_STORAGE_KEY);
+    if (!value) return;
+    try {
+      localStorage.setItem(BEFORE_TAILOR_STORAGE_KEY, JSON.stringify(value));
+    } catch {
+      // Úložiště je plné – vrátit zpět půjde jen do zavření aplikace
+    }
+  };
+
+  // Uloží se text bez fotky a vzhledu: ty přizpůsobení nemění a fotka by zaplnila úložiště
+  const handleApplyTailoring = (tailored) => {
+    if (!beforeTailor) {
+      const { title, summary } = data.personal;
+      rememberBeforeTailor({ personal: { title, summary }, experience: data.experience, skills: data.skills });
+    }
+    setData(tailored);
+    setTailorUrl(null);
+  };
+
+  const handleRestoreOriginal = () => {
+    setData(prev => ({ ...prev, ...beforeTailor, personal: { ...prev.personal, ...beforeTailor.personal } }));
+    rememberBeforeTailor(null);
   };
 
   const handlePhotoUpload = (e) => {
@@ -576,6 +623,12 @@ export default function App() {
           <button onClick={exportData} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title={t('Uložit data pro pozdější úpravy')}>
             <Save size={16} /> <span className="hidden sm:inline">{t('Uložit JSON')}</span>
           </button>
+          <button onClick={() => setShowSearch(true)} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title={t('Najít inzeráty podle klíčových slov a oblasti')}>
+            <Search size={16} /> <span className="hidden sm:inline">{t('Hledat práci')}</span>
+          </button>
+          <button onClick={() => setTailorUrl('')} className="flex items-center space-x-1 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-md text-sm font-medium transition-colors" title={t('Přizpůsobit životopis inzerátu')}>
+            <Wand2 size={16} /> <span className="hidden sm:inline">{t('Přizpůsobit')}</span>
+          </button>
           <button onClick={handleGeneratePDF} disabled={isGenerating} className={`flex items-center space-x-2 px-4 py-2 rounded-md text-sm font-medium transition-colors shadow-sm text-white ${isGenerating ? 'bg-blue-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'}`}>
             {isGenerating ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
             <span>{isGenerating ? t('Generuji PDF...') : t('Stáhnout PDF')}</span>
@@ -584,6 +637,19 @@ export default function App() {
       </header>
 
       {showImport && <ImportDialog t={t} onClose={() => setShowImport(false)} onApply={handleApplyImport} />}
+      {showSearch && tailorUrl === null && (
+        <JobSearchDialog t={t} lang={lang} data={data} search={jobSearch} onSearchChange={setJobSearch} onClose={() => setShowSearch(false)} onTailor={setTailorUrl} />
+      )}
+      {tailorUrl !== null && (
+        <TailorDialog t={t} data={data} initialUrl={tailorUrl} onClose={() => setTailorUrl(null)} onApply={handleApplyTailoring} />
+      )}
+      {beforeTailor && (
+        <div className="bg-purple-50 border-b border-purple-200 text-purple-900 text-sm px-4 py-2 flex flex-wrap items-center gap-3">
+          <span>{t('Životopis je přizpůsobený inzerátu.')}</span>
+          <button onClick={handleRestoreOriginal} className="underline font-medium">{t('Vrátit původní')}</button>
+          <button onClick={() => rememberBeforeTailor(null)} className="underline">{t('Ponechat úpravy')}</button>
+        </div>
+      )}
       {saveWarning && (
         <div className="bg-amber-100 border-b border-amber-300 text-amber-800 text-sm px-4 py-2">
           {t('Automatické uložení se nepovedlo – úložiště je plné (nejspíš kvůli velké fotce). Zmenšete fotku, nebo si data ukládejte tlačítkem „Uložit JSON“.')}

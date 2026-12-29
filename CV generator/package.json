@@ -62,7 +62,8 @@
     "extends": null,
     "files": [
       "build/**/*",
-      "main.js"
+      "main.js",
+      "preload.js"
     ],
     "directories": {
       "buildResources": "assets"

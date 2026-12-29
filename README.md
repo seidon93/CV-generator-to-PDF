@@ -26,6 +26,11 @@ Postaveno na **React 19**, **Tailwind CSS** a **Electron** (desktopová verze pr
   - **Offline** (výchozí): rozpozná nadpisy sekcí v češtině, slovenštině, angličtině, němčině, polštině, francouzštině, španělštině a italštině, data v různých formátech (`05/2020`, `květen 2020`, `Jan 2021 – Present`, `seit 04/2020`…) a úrovně dovedností (`C1`, `80 %`, `pokročilý`, `fluent`…). Nic se neodesílá mimo počítač.
   - Toleruje chybějící diakritiku a běžné překlepy (`Pracovni zkusenosit`, `EXPERIANCE`, `Febuary`, `soucastnost`), ozdobné oddělovače (`-----`, `=====`), poznámky v nadpisech (`PROJECTS (OPTIONAL)`) i vyplňovací šablony s hranatými závorkami.
   - **AI (Claude)**: volitelně přes vlastní Anthropic API klíč. Zvládne jakékoli rozložení i naskenované PDF. Obsah CV se při tom odešle společnosti Anthropic. Když AI selže, použije se offline rozpoznání.
+- **Přizpůsobit životopis inzerátu**: vložíte odkaz (nebo text) inzerátu a aplikace ukáže známku 1–5 a procenta shody teď a po úpravě, seznam požadavků a návrh změn. Každou změnu můžete přijmout nebo odmítnout a původní verzi vrátit.
+  - Jméno, kontakty, školy, kurzy, firmy, pozice a data se nikdy nemění. Upravuje se jen titulek, profil, popisy práce a dovednosti.
+  - Aplikace si nic nevymýšlí: chybějící požadavky ukáže a přidá jen ty, které sami zaškrtnete. Návrhy s čísly, která v životopisu nejsou, zahodí.
+  - S API klíčem texty přepíše AI (životopis se odesílá bez jména, kontaktů a fotky). Bez klíče se jen porovnají známá klíčová slova a upraví dovednosti.
+- **Hledat práci**: zadáte klíčová slova a oblast. S API klíčem AI najde inzeráty na internetu a oznámkuje shodu teď a po úpravě; bez klíče otevřete hledání na portálech (Jobs.cz, LinkedIn, Indeed).
 - **Jazyk aplikace**: v horní liště je přepínač s vlaječkami (🇨🇿 CZ, 🇬🇧 GB, 🇺🇸 US, 🇸🇰 SK, 🇩🇪 DE, 🇵🇱 PL, 🇪🇸 ES, 🇮🇹 IT, 🇫🇷 FR). Podle zvoleného jazyka se přeloží celé rozhraní i nadpisy v náhledu a v PDF (např. *Adresa* → *Address*, *Současnost* → *Present*). Volba se zapamatuje.
 - **Uložení a načtení dat**: celý životopis jde uložit do souboru JSON a později ho načíst přes **Importovat** a pokračovat v úpravách.
 - **Funguje offline**: export do PDF nepotřebuje připojení k internetu.
@@ -85,6 +90,14 @@ Výsledek najdete ve složce `CV generator/dist` (na Windows instalátor NSIS).
 
 Starý formát Wordu `.doc` podporovaný není, uložte ho jako `.docx` nebo PDF. Offline rozpoznání čte jen PDF s textem; naskenované PDF zvládne režim s AI.
 
+### Přizpůsobení inzerátu a hledání práce
+
+1. Klikněte na **Přizpůsobit**, vložte odkaz na inzerát a dejte **Porovnat a navrhnout úpravy**. Když se stránka načíst nedá (například vyžaduje přihlášení), zkopírujte text inzerátu do pole pod odkazem.
+2. Zaškrtněte chybějící požadavky, které opravdu umíte, projděte změny a klikněte na **Použít úpravy**. Vrátit se jde tlačítkem **Vrátit původní**.
+3. V okně **Hledat práci** zadejte klíčová slova a oblast. U nalezeného inzerátu klikněte na **Přizpůsobit** a životopis se upraví přímo pro něj.
+
+Režim s AI je placený z vašeho účtu Claude Console: platí se tokeny a u hledání i jednotlivá vyhledávání (10 USD za 1 000). Známka je odhad podle požadavků v inzerátu, ne záruka pozvání na pohovor. Načítání z odkazu bez AI funguje jen v desktopové verzi.
+
 ## Testy
 
 ```bash
@@ -96,11 +109,15 @@ npm test
 ```
 CV generator/
 ├── main.js            # vstupní bod Electronu (desktopové okno)
+├── preload.js         # most mezi oknem a Electronem (načtení inzerátu)
 ├── src/App.js         # celá aplikace: formulář, šablony, export PDF
 ├── src/i18n.js        # překlady rozhraní (CZ, EN-GB, EN-US, SK, DE, PL)
 ├── src/i18n-extra.js  # překlady do ES, IT, FR
+├── src/i18n-jobs.js   # překlady pro inzeráty a hledání práce
 ├── src/LanguageSwitcher.js  # přepínač jazyka s vlaječkami
 ├── src/import/        # import CV: čtení souborů, rozpoznání jazyka a sekcí, AI režim, importní okno
+├── src/ai/            # společné připojení ke Claude API a pole pro klíč
+├── src/jobs/          # přizpůsobení inzerátu, známkování, hledání práce
 ├── public/            # HTML šablona a ikony
 ├── assets/icon.ico    # ikona aplikace pro instalátor
 └── package.json
