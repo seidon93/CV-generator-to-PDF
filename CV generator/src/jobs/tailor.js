@@ -1,11 +1,16 @@
 // Přizpůsobení životopisu inzerátu. AI i offline režim vrátí jen návrh;
 // co se smí změnit, určuje tenhle soubor. Jméno, kontakty, firmy, pozice, školy, kurzy a data se nikdy nemění.
 import { normalizeRequirement } from './score';
+import { normalize } from '../import/languages';
+import { inventedSkills, hasEvidence } from './keywords';
 
 let nextId = Date.now();
 const id = () => { nextId += 1; return nextId; };
 
 const clean = (s) => (s || '').trim();
+// Délka praxe psaná slovy („pětiletá“, „deset let“, „five years“)
+const DURATION_RE = /\b(?:(?:jedn|dvou|dvaceti|tri|ctyr|peti|sesti|sedmi|osmi|deviti|deseti|patnacti|mnoha|vice|dlouho)let\w*|(?:dva|tri|ctyri|pet|sest|sedm|osm|devet|deset|patnact|dvacet|mnoho|dve|styri|sedem|osem|desat|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|many|zwei|drei|vier|funf|sechs|sieben|acht|neun|zehn|dwa|trzy|cztery|piec|szesc|dziesiec|cinco|diez|cinque|dieci|cinq|dix) (?:let|roky|rokov|years?|jahren?|lat|lata|anos|anni|ans))\b/g;
+const durationsIn = (text) => normalize(text).match(DURATION_RE) || [];
 const numbersIn = (text) => (text || '').match(/\d+(?:[.,]\d+)*/g) || [];
 
 /** Podklady pro AI: bez jména, kontaktů, odkazů a fotky. */
@@ -26,15 +31,19 @@ export const cvForAI = (data) => ({
 
 /**
  * Z návrhu udělá seznam změn k odsouhlasení: [{ key, label, before, after }].
- * Text s číslem, které v původním životopisu není, se zahodí (vymyšlená procenta, roky praxe…).
+ * Text s číslem, délkou praxe nebo technologií, které v původním životopisu nejsou, se zahodí.
  */
-export const buildChanges = (data, plan) => {
+export const buildChanges = (data, plan, confirmed = []) => {
+  // Potvrzené dovednosti uživatel opravdu má, takže se v textu objevit smějí
+  const evidence = { ...data, skills: [...data.skills, ...confirmed.map((name) => ({ name }))] };
   const cv = cvForAI(data);
   // Bez pořadových čísel a úrovní dovedností – ty nejsou tvrzením v životopisu
   const known = new Set(numbersIn(JSON.stringify([
     cv.title, cv.summary, cv.experience.map(({ index, ...e }) => e), cv.education, cv.skills.map((x) => x.name), cv.courses,
   ])));
-  const grounded = (text) => numbersIn(text).every((n) => known.has(n));
+  const durations = durationsIn(JSON.stringify(cv));
+  const grounded = (text) => numbersIn(text).every((n) => known.has(n))
+    && durationsIn(text).every((d) => durations.includes(d)) && !inventedSkills(evidence, text).length;
   const changes = [];
   let rejected = 0;
   const propose = (change, text) => {
@@ -66,7 +75,7 @@ export const buildChanges = (data, plan) => {
 
   const order = [...new Set(plan.skillOrder)].filter((i) => data.skills[i]);
   const full = [...order, ...data.skills.map((_, i) => i).filter((i) => !order.includes(i))];
-  const added = plan.addSkills.filter((n) => !data.skills.some((s) => s.name.toLowerCase() === n.toLowerCase()));
+  const added = [...new Set(plan.addSkills)].filter((n) => hasEvidence(evidence, n) && !data.skills.some((s) => s.name.toLowerCase() === n.toLowerCase()));
   if (added.length || full.some((v, i) => v !== i)) {
     changes.push({
       key: 'skills', label: 'Dovednosti',

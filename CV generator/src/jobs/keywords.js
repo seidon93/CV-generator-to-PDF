@@ -1,16 +1,19 @@
 // Offline porovnání: časté požadavky z inzerátů a jejich podoby v různých jazycích.
 // Vzory se hledají v textu bez diakritiky a malými písmeny, na začátku slova.
-import { normalize } from '../import/languages';
+import { normalize, detectLanguage } from '../import/languages';
+import { makeT } from '../i18n';
 
 const K = (name, pattern = '') => ({ name, re: new RegExp(`(^|[^a-z0-9])(?:${pattern || normalize(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'i') });
+// České a slovenské koncovky („v Dockeru“, „s Reactem“). Jen za delšími slovy, jinak by „js“ našlo i „jsem“.
+const ENDING = '(?:(?<=[a-z]{4})(?:em|om|u|y|ech|ovi))?';
 // Přesné slovo (krátké názvy, které jsou součástí jiných slov)
-const W = (name, pattern) => ({ name, re: new RegExp(`(^|[^a-z0-9])(?:${pattern})(?![a-z0-9+#])`, 'i') });
+const W = (name, pattern) => ({ name, hard: true, re: new RegExp(`(^|[^a-z0-9])(?:${pattern})${ENDING}(?![a-z0-9+#])`, 'i') });
 
 const KNOWN = [
   // IT
   W('JavaScript', 'javascript|js'), W('TypeScript', 'typescript|ts'), W('React', 'react(?:\\.?js)?'), W('Angular', 'angular'), W('Vue.js', 'vue(?:\\.?js)?'),
   W('Node.js', 'node(?:\\.?js)'), W('Java', 'java'), W('Python', 'python'), W('C#', 'c#'), W('C++', 'c\\+\\+'), W('.NET', '\\.net|dotnet'), W('PHP', 'php'),
-  W('Kotlin', 'kotlin'), W('Swift', 'swift'), W('SQL', 'sql|mysql|postgresql|postgres|mssql'), W('HTML/CSS', 'html5?|css3?'), W('Git', 'git|github|gitlab'),
+  W('Kotlin', 'kotlin'), W('Swift', 'swift'), W('SQL', 'sql|mysql|postgresql|postgres|mssql'), W('HTML/CSS', 'html5?|css3?'), W('Git', 'git(?:u|em|hub|lab)?'),
   W('Docker', 'docker'), W('Kubernetes', 'kubernetes|k8s'), W('AWS', 'aws'), W('Azure', 'azure'), W('Linux', 'linux'), W('CI/CD', 'ci ?/ ?cd'), W('REST API', 'rest(?:ful)?(?: api)?'),
   W('Scrum / Agile', 'scrum|agile|agilni\\w*'), W('Jira', 'jira'), K('Testování softwaru', 'testovani softwaru|software test|selenium|cypress'), W('Power BI', 'power ?bi'), W('Tableau', 'tableau'),
   // Kancelář, finance
@@ -19,9 +22,9 @@ const KNOWN = [
   K('Fakturace', 'faktur|invoic'), K('Controlling', 'controlling|kontroling'), K('Administrativa', 'administrativ|administration|verwaltung'),
   // Obchod, marketing, design
   K('Prodej / obchod', 'prodej|obchodni|sales|vertrieb|sprzedaz|ventas|vendit'), K('Péče o zákazníky', 'pece o zakaz|zakaznick|customer|kundenservice|obsluga klienta'), K('Vyjednávání', 'vyjednava|negotiat|verhandl'),
-  K('Marketing', 'marketing'), W('SEO', 'seo'), W('PPC', 'ppc|google ads'), K('Sociální sítě', 'socialni[mc]?h? sit|social media'), K('Copywriting', 'copywrit'), W('Figma', 'figma'), W('Photoshop', 'photoshop|adobe'), W('UX / UI', 'ux|ui'),
+  K('Marketing', 'marketing'), W('SEO', 'seo'), W('PPC', 'ppc|google ads'), K('Sociální sítě', 'socialni[mc]?h? sit|social media'), K('Copywriting', 'copywrit'), W('Figma', 'figm[aeuy]'), W('Photoshop', 'photoshop|adobe'), W('UX / UI', 'ux|ui'),
   // Provoz, technika
-  K('Projektové řízení', 'projektove rizeni|rizeni projekt|project manag|projektmanag|projektovy manaz'), K('Vedení týmu', 'vedeni (?:\\w+ )?(?:tymu|lidi)|team lead|vest tym|leadership|fuhrung'), K('Logistika', 'logisti'), K('Skladování', 'sklad(?:ov|u|nik)|warehouse|\\blager'),
+  K('Projektové řízení', 'projektove rizeni|rizeni projekt|project manag|projektmanag|projektovy manaz'), K('Vedení týmu', 'veden\\w* (?:\\w+ )?(?:tym\\w*|lid\\w*|timu)|team lead|vest tym|leadership|fuhrung'), K('Logistika', 'logisti'), K('Skladování', 'sklad(?:ov|u|nik)|warehouse|\\blager'),
   K('Vysokozdvižný vozík', 'vysokozdviz|vzv\\b|forklift|gabelstapler'), W('AutoCAD', 'autocad'), W('SolidWorks', 'solidworks'), K('Elektrotechnika', 'elektrotech|elektrikar|vyhlask\\w* (?:50|250)|electric'), K('Svařování', 'svarec|svarov|welding|schweiss'), K('CNC', 'cnc'),
   W('Řidičský průkaz sk. B', 'ridicsk\\w* prukaz\\w*(?: sk\\w*\\.?)? ?b?|ridicak|driving licen[cs]e|fuhrerschein|prawo jazdy'),
   // Jazyky
@@ -81,7 +84,65 @@ const NICE_RE = /vyhod|nice to have|bonus|plus(?:em)?\b|advantage|von vorteil|mi
  * Offline rozbor: požadavky z inzerátu a jestli je životopis obsahuje.
  * full = je mezi dovednostmi, partial = je jen v textu (po úpravě se doplní mezi dovednosti), missing = chybí.
  */
-export const analyzeOffline = (data, adText, adTitle = '') => {
+/** Konkrétní technologie a nástroje v textu, které životopis nikde nemá – znak vymyšlené dovednosti. */
+export const inventedSkills = (data, text) => {
+  const own = `${normalize(data.skills.map((s) => s.name).join('\n'))}\n${cvBodyText(data)}`;
+  const norm = normalize(text);
+  return KNOWN.filter((k) => k.hard && k.re.test(norm) && !k.re.test(own)).map((k) => k.name);
+};
+
+/** Dokládá životopis dovednost, kterou chce AI přidat do seznamu? */
+export const hasEvidence = (data, name) => {
+  const own = `${normalize(data.skills.map((s) => s.name).join('\n'))}\n${cvBodyText(data)}`;
+  const norm = normalize(name);
+  if (mentions(own, name) || KNOWN.some((k) => k.re.test(norm) && k.re.test(own))) return true;
+  const words = (norm.match(/[a-z]{4,}/g) || []).map((w) => w.slice(0, 5));
+  return words.length > 0 && words.every((w) => own.includes(w));
+};
+
+// ---------- Úprava textů bez AI ----------
+// Nic se nevymýšlí: důležité věty a odrážky jdou dopředu a do profilu se doplní doložené dovednosti z inzerátu.
+const OFFER = {
+  cs: 'Pro tuto pozici nabízím zejména: ', sk: 'Pre túto pozíciu ponúkam najmä: ', en: 'Key strengths for this role: ', de: 'Für diese Position bringe ich insbesondere mit: ',
+  pl: 'Na to stanowisko oferuję przede wszystkim: ', es: 'Para este puesto ofrezco sobre todo: ', it: 'Per questa posizione offro soprattutto: ', fr: 'Pour ce poste, j’apporte notamment : ',
+};
+const MAX_OFFER = 6;
+const LINKED = /^(dale|take|taky|pote|pak|nasledne|zaroven|navic|tam|tato|tyto|toto|zde|diky|potom|tiez|okrem|this|these|also|then|additionally|there|moreover|dabei|ausserdem|zudem|danach|ponadto|nastepnie|tambien|ademas|inoltre|anche|ensuite|egalement|de plus)\b/;
+const sentencesOf = (text) => (text || '').split(/(?<=[.!?])\s+(?=[A-ZÁ-Ž])/u).map((x) => x.trim()).filter(Boolean);
+const cvLanguage = (data) => detectLanguage(rawCvText(data));
+
+const byRelevance = (items, score) => items.map((text, i) => ({ text, i, points: score(text) }))
+  .sort((a, b) => b.points - a.points || a.i - b.i).map((x) => x.text);
+
+const rewriteOffline = (data, ad, found, offered) => {
+  const adStems = new Set(stems(ad));
+  const score = (text) => {
+    const norm = normalize(text);
+    return 3 * found.filter((k) => k.re.test(norm)).length + Math.min(3, stems(text).filter((w) => adStems.has(w)).length);
+  };
+  // Věty, které navazují na předchozí („Dále…“), se nepřehazují
+  const reorder = (text) => {
+    const parts = sentencesOf(text);
+    return parts.length < 2 || /\n/.test(text) || parts.some((p) => LINKED.test(normalize(p))) ? text : byRelevance(parts, score).join(' ');
+  };
+  const [first = '', ...others] = sentencesOf(data.personal.summary);
+  const rest = others.join(' ');
+  const intro = /\n/.test(data.personal.summary || '') ? data.personal.summary : [first, reorder(rest)].filter(Boolean).join(' ');
+  const known = normalize(data.personal.summary);
+  const fresh = offered.filter((n) => !mentions(known, n)).slice(0, MAX_OFFER);
+  const closed = intro && !/[.!?…]\s*$/.test(intro) ? `${intro}.` : intro;
+  return {
+    summary: fresh.length ? [closed, `${OFFER[cvLanguage(data)] || OFFER.en}${fresh.join(', ')}.`].filter(Boolean).join(' ') : intro,
+    experience: data.experience.map((e, index) => ({
+      index, description: reorder(e.description), achievements: byRelevance((e.achievements || []).map((a) => a.name).filter(Boolean), score),
+    })),
+  };
+};
+
+/** Název dovednosti v jazyce životopisu */
+export const inCvLanguage = (data, name) => makeT(cvLanguage(data))(name);
+
+export const analyzeOffline = (data, adText, adTitle = '', confirmed = []) => {
   const ad = normalize(`${adTitle}\n${adText}`);
   const skills = normalize(data.skills.map((s) => s.name).join('\n'));
   const body = cvBodyText(data);
@@ -105,12 +166,8 @@ export const analyzeOffline = (data, adText, adTitle = '') => {
   const isRelevant = (s) => mentions(ad, s.name) || found.some((k) => k.re.test(normalize(s.name)));
   const order = data.skills.map((s, i) => i);
   const skillOrder = [...order.filter((i) => isRelevant(data.skills[i])), ...order.filter((i) => !isRelevant(data.skills[i]))];
-  return {
-    requirements,
-    title: null,
-    summary: null,
-    experience: [],
-    skillOrder,
-    addSkills: requirements.filter((r) => r.before === 'partial').map((r) => r.name),
-  };
+  const addSkills = requirements.filter((r) => r.before === 'partial' && !r.fixed).map((r) => inCvLanguage(data, r.name));
+  const relevantSkills = data.skills.map((s) => s.name).filter((name) => isRelevant({ name }));
+  const offered = [...new Set([...relevantSkills, ...addSkills, ...confirmed.map((n) => inCvLanguage(data, n))])];
+  return { requirements, title: null, ...rewriteOffline(data, `${adTitle}\n${adText}`, found, offered), skillOrder, addSkills };
 };

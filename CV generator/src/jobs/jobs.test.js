@@ -4,6 +4,7 @@ import { cleanUrl, extractJobAd, loadJobAd } from './jobAd';
 import { scoreOf, gradeOf } from './score';
 import { analyzeOffline } from './keywords';
 import { buildChanges, applyTailoring, effectiveRequirements, cvForAI } from './tailor';
+import { buildChatPrompt, parseChatAnswer } from './chat';
 import { portalLinks } from './portals';
 import { findJobs, rateJobs, parseListing } from './freeSearch';
 import { JOBS } from '../i18n-jobs';
@@ -89,7 +90,7 @@ test('odkazy na portály', () => {
 test('všechny nové texty jsou přeložené do všech jazyků', () => {
   Object.entries(JOBS).forEach(([key, list]) => expect([key, list.filter(Boolean).length]).toEqual([key, 7]));
   const { ES } = require('../i18n-extra');
-  ['jobs/freeSearch.js', 'jobs/TailorDialog.js', 'jobs/JobSearchDialog.js', 'jobs/parts.js', 'ai/ApiKeyBox.js', 'App.js'].forEach((file) => {
+  ['jobs/freeSearch.js', 'jobs/chat.js', 'jobs/TailorDialog.js', 'jobs/JobSearchDialog.js', 'jobs/parts.js', 'ai/ApiKeyBox.js', 'App.js'].forEach((file) => {
     const src = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
     const used = [...src.matchAll(/\b(?:t|setBusy|Error)\('([^']+)'/g)].map((m) => m[1]);
     expect({ file, missing: used.filter((k) => !JOBS[k] && !ES[k]) }).toEqual({ file, missing: [] });
@@ -152,4 +153,52 @@ test('EURES: širší region se zúží zpátky na zadané město', async () => 
   };
   expect((await findJobs({ country: 'de', keywords: 'x', area: 'München' })).map((j) => j.title)).toEqual(['Job b', 'Job d']);
   delete window.cvDesktop;
+});
+
+const twoJobs = {
+  ...cv,
+  personal: { ...cv.personal, summary: 'Jsem účetní s praxí 5 let. Ráda cestuji. Ovládám fakturaci.' },
+  experience: [
+    { ...cv.experience[0], description: 'Zajišťovala jsem chod kanceláře. Vedla jsem fakturaci a DPH.', achievements: [{ id: 1, name: 'Organizace večírků' }, { id: 2, name: 'Příprava podkladů pro DPH' }] },
+    { id: 12, title: 'Asistentka', company: 'XYZ a.s.', startDate: '2016', endDate: '2019', description: 'Telefonáty. Dále jsem dělala fakturaci.', achievements: [] },
+  ],
+};
+
+test('bez AI se upraví profil i popisy práce, firmy a délka zaměstnání zůstanou', () => {
+  const { changes } = buildChanges(twoJobs, analyzeOffline(twoJobs, AD, 'Účetní', ['Angličtina']), ['Angličtina']);
+  const next = applyTailoring(twoJobs, changes, changes.map((c) => c.key), []);
+  expect(next.personal.summary).toBe('Jsem účetní s praxí 5 let. Ovládám fakturaci. Ráda cestuji. Pro tuto pozici nabízím zejména: Excel, Účetnictví, Daně / DPH, Fakturace, Angličtina.');
+  expect(next.experience[0].description).toBe('Vedla jsem fakturaci a DPH. Zajišťovala jsem chod kanceláře.');
+  expect(next.experience[0].achievements.map((a) => a.name)).toEqual(['Příprava podkladů pro DPH', 'Organizace večírků']);
+  expect(next.experience[1]).toEqual(twoJobs.experience[1]); // navazující věty se nepřehazují
+  const locked = (d) => d.experience.map(({ id, title, company, startDate, endDate }) => [id, title, company, startDate, endDate]);
+  expect(locked(next)).toEqual(locked(twoJobs));
+});
+
+test('chat: zadání bez osobních údajů, odpověď projde kontrolou', () => {
+  const prompt = buildChatPrompt(cv, { title: 'Účetní', company: 'Firma', text: AD });
+  expect(prompt).not.toMatch(/Eva|Malá|example\.com|777|data:x/);
+  const answer = (o) => `Jistě:\n\`\`\`json\n${JSON.stringify(o)}\n\`\`\`\nHotovo {}`.replace(' {}', '');
+  const plan = parseChatAnswer(answer({
+    summary: 'Účetní se zkušeností s fakturací.', addSkills: ['SAP', 'Mzdy'], skillOrder: [1, 'x'],
+    experience: [{ index: 0, company: 'Jiná', startDate: '1999', description: 'Vedení fakturace a mezd.', achievements: ['Zkrátila uzávěrku o 2 dny'] }, { index: 'x' }],
+    requirements: [{ name: 'Excel', importance: 'must', before: 'full', after: 'missing' }, { name: 'x', before: 'jo' }],
+  }));
+  expect(plan.requirements).toEqual([{ name: 'Excel', importance: 'must', before: 'full', after: 'full' }]);
+  const { changes } = buildChanges(cv, plan);
+  const next = applyTailoring(cv, changes, changes.map((c) => c.key), []);
+  expect(next.experience[0]).toMatchObject({ company: 'ABC s.r.o.', startDate: '2019', endDate: 'Současnost', description: 'Vedení fakturace a mezd.' });
+  expect(next.skills.map((s) => s.name)).toEqual(['Excel', 'Komunikace', 'Mzdy']);
+  expect(parseChatAnswer('{“summary”: “Ahoj”}').summary).toBe('Ahoj');
+  ['nic', '{}', '{"summary": 5}'].forEach((a) => expect(() => parseChatAnswer(a)).toThrow('nenašli'));
+});
+
+test('vymyšlená technologie nebo délka praxe se zahodí, potvrzená dovednost projde', () => {
+  const plan = (summary) => ({ title: '', summary, experience: [], skillOrder: [], addSkills: [], requirements: [] });
+  expect(buildChanges(cv, plan('Účetní se znalostí SAP.')).rejected).toBe(1);
+  expect(buildChanges(cv, plan('Tvořila jsem weby v Dockeru.')).rejected).toBe(1);
+  expect(buildChanges(cv, plan('Byla jsem účetní a pracovala jsem samostatně.')).rejected).toBe(0);
+  expect(buildChanges(cv, plan('Účetní s desetiletou praxí.')).rejected).toBe(1);
+  expect(buildChanges(cv, plan('Účetní, deset let praxe.')).rejected).toBe(1);
+  expect(buildChanges(cv, plan('Účetní se znalostí SAP.'), ['SAP']).rejected).toBe(0);
 });

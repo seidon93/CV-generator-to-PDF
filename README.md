@@ -28,8 +28,9 @@ Postaveno na **React 19**, **Tailwind CSS** a **Electron** (desktopová verze pr
   - **AI (Claude)**: volitelně přes vlastní Anthropic API klíč. Zvládne jakékoli rozložení i naskenované PDF. Obsah CV se při tom odešle společnosti Anthropic. Když AI selže, použije se offline rozpoznání.
 - **Přizpůsobit životopis inzerátu**: vložíte odkaz (nebo text) inzerátu a aplikace ukáže známku 1–5 a procenta shody teď a po úpravě, seznam požadavků a návrh změn. Každou změnu můžete přijmout nebo odmítnout a původní verzi vrátit.
   - Jméno, kontakty, školy, kurzy, firmy, pozice a data se nikdy nemění. Upravuje se jen titulek, profil, popisy práce a dovednosti.
-  - Aplikace si nic nevymýšlí: chybějící požadavky ukáže a přidá jen ty, které sami zaškrtnete. Návrhy s čísly, která v životopisu nejsou, zahodí.
-  - S API klíčem texty přepíše AI (životopis se odesílá bez jména, kontaktů a fotky). Bez klíče se jen porovnají známá klíčová slova a upraví dovednosti.
+  - Aplikace si nic nevymýšlí: chybějící požadavky ukáže a přidá jen ty, které sami zaškrtnete. Návrhy s čísly, délkou praxe nebo technologiemi, které v životopisu nejsou, zahodí.
+  - **Bez API klíče** aplikace v profilu a popisech práce přeskládá věty a odrážky podle inzerátu a doplní dovednosti, které životopis dokládá. Nové formulace napíše jakýkoli bezplatný AI chat (Claude, ChatGPT, Gemini): zkopírujete připravené zadání a vložíte zpátky odpověď.
+  - **S API klíčem** texty přepíše AI přímo v aplikaci. V obou případech jde do AI životopis bez jména, kontaktů a fotky.
 - **Hledat práci**: zadáte klíčová slova, oblast a zemi a aplikace najde inzeráty a oznámkuje shodu teď a po úpravě. Funguje **bez API klíče a zdarma**.
   - Hledá v [EURES](https://europa.eu/eures/), oficiálním portálu EU s nabídkami z celé EU, Norska, Islandu, Lichtenštejnska a Švýcarska. V Česku a na Slovensku přidá i výsledky z Jobs.cz a Profesia.sk, pokud je portál vydá.
   - Životopis se při tom nikam neposílá, známky se počítají v počítači. Odesílají se jen hledaná slova a název místa.
