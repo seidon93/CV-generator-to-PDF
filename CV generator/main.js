@@ -42,15 +42,17 @@ const checkUrl = (rawUrl) => {
   return url.href;
 };
 
-ipcMain.handle('fetch-job-ad', async (_event, rawUrl) => {
+ipcMain.handle('fetch-job-ad', async (_event, rawUrl, options) => {
   try {
     const res = await net.fetch(checkUrl(rawUrl), {
       credentials: 'omit',
+      redirect: options?.followRedirects === false ? 'error' : 'follow',
       signal: AbortSignal.timeout(20000),
       headers: { Accept: 'text/html,application/xhtml+xml' },
     });
     checkUrl(res.url || rawUrl); // i po přesměrování
-    if (!res.ok || !/text\/|xhtml/.test(res.headers.get('content-type') || '')) return { ok: false };
+    if (!res.ok) return { ok: false, status: res.status };
+    if (!/text\/|xhtml/.test(res.headers.get('content-type') || '')) return { ok: false };
     const chunks = [];
     let size = 0;
     for await (const chunk of res.body) {
@@ -63,7 +65,27 @@ ipcMain.handle('fetch-job-ad', async (_event, rawUrl) => {
       || /<meta[^>]+charset=["']?([\w-]+)/i.exec(buffer.subarray(0, 4096).toString('latin1'));
     let html;
     try { html = new TextDecoder(charset ? charset[1] : 'utf-8').decode(buffer); } catch { html = buffer.toString('utf8'); }
-    return { ok: true, html };
+    return { ok: true, html, url: res.url || String(rawUrl) };
+  } catch {
+    return { ok: false };
+  }
+});
+
+// Hledání práce: povolené jsou jen veřejné služby EU (EURES a převod místa na region)
+const JSON_APIS = ['https://europa.eu/eures/api/jv-searchengine/public/', 'https://gisco-services.ec.europa.eu/'];
+
+ipcMain.handle('fetch-json', async (_event, rawUrl, body) => {
+  try {
+    const url = new URL(String(rawUrl)).href;
+    if (!JSON_APIS.some((prefix) => url.startsWith(prefix))) return { ok: false };
+    const res = await net.fetch(url, {
+      credentials: 'omit',
+      redirect: 'error',
+      signal: AbortSignal.timeout(25000),
+      headers: { Accept: 'application/json', ...(body && { 'Content-Type': 'application/json' }) },
+      ...(body && { method: 'POST', body: JSON.stringify(body) }),
+    });
+    return res.ok ? { ok: true, data: await res.json() } : { ok: false, status: res.status };
   } catch {
     return { ok: false };
   }

@@ -45,14 +45,44 @@ const cvBodyText = (data) => normalize([
   ...data.courses.map((c) => c.name),
 ].filter(Boolean).join('\n'));
 
+const rawCvText = (data) => [data.personal.title, data.personal.summary, ...[...data.experience, ...data.education]
+  .flatMap((e) => [e.title, e.degree, e.description, ...(e.achievements || []).map((x) => x.name)])].join(' ');
+
+// Obory: názvy pozic, které znamenají totéž i v jiných jazycích
+const FIELDS = [
+  'softwar|developer|vyvojar|programat|frontend|front-end|backend|back-end|full ?-?stack|entwickler|desarrollador|sviluppat|developpeur',
+  'ucetn|uctovn|accountant|accounting|buchhalt|ksiegow|contab|comptab', 'mzdov|payroll|lohnbuch', 'ridic|vodic|driver|fahrer|kierowc|conduct|autist|chauffeur|conducent',
+  'sklad|warehouse|lager|magazyn|almacen|magazzin|magasin', 'prodava|prodej|predava|predaj|sales|verkauf|sprzeda|vended|venta|vendit|vendeu|store|obchod', 'kuchar|cook|chef de cuisine|koch\\b|kucharz|cociner|cuoco|cuisinier',
+  'cisni|servir|waiter|kellner|kelner|camarer|cameriere|serveur', 'zdravotni sestr|vseobecna sestr|nurse|krankenpfleg|pielegniar|enfermer|infermier|infirmier', 'ucitel|teacher|lehrer|nauczyciel|profesor|insegnant|enseignant',
+  'elektri|electric|elettric', 'svarec|zvarac|welder|schweiss|spawacz|soldador|saldator|soudeur', 'zedni|murar|bricklay|maurer|albanil|murator|macon', 'marketing', 'graf[ik]|designer', 'uklid|uprat|cleaner|reinig|sprzata|limpiez|pulizi|nettoy',
+  'tester|quality engineer|test automation|qa\\b', 'personalist|recruit|human resources|hr\\b', 'asistent|assistant|administrativ|sekretar|recepc|recepti', 'projektov\\w* manaz|project manager|projektmanager|projektleiter',
+].map((p) => new RegExp(`(^|[^a-z0-9])(?:${p})`));
+const TITLE_NOISE = /^(senior|junior|medior|hlavni|samostatn|vedouci|pracovni|specialist|manager|manaz|referent|plny|uvazek|praha|brno|ostrava|nabor|hleda|prace|kraj|full|time|part)/;
+const stems = (text) => (normalize(text).match(/[a-z]{5,}/g) || []).filter((w) => !TITLE_NOISE.test(w)).map((w) => w.slice(0, 6));
+
+/** Odpovídá obor pozice tomu, co uchazeč dělal? Přeformulováním se změnit nedá, proto before = after. */
+const fieldRequirement = (data, adTitle) => {
+  const title = normalize(adTitle);
+  const wanted = stems(adTitle);
+  const fields = FIELDS.filter((re) => re.test(title));
+  if (!fields.length && !wanted.length) return null;
+  const matches = (text) => {
+    const own = stems(text);
+    return fields.some((re) => re.test(normalize(text))) || (!fields.length && wanted.some((w) => own.includes(w)));
+  };
+  const titles = [data.personal.title, ...data.experience.map((e) => e.title)].filter(Boolean).join('\n');
+  const status = matches(titles) ? 'full' : matches(cvBodyText(data)) ? 'partial' : 'missing';
+  return { name: 'Obor a pozice', importance: 'key', before: status, after: status, fixed: true };
+};
+
 const NICE_RE = /vyhod|nice to have|bonus|plus(?:em)?\b|advantage|von vorteil|mile widzian|vitan/;
 
 /**
  * Offline rozbor: požadavky z inzerátu a jestli je životopis obsahuje.
  * full = je mezi dovednostmi, partial = je jen v textu (po úpravě se doplní mezi dovednosti), missing = chybí.
  */
-export const analyzeOffline = (data, adText) => {
-  const ad = normalize(adText);
+export const analyzeOffline = (data, adText, adTitle = '') => {
+  const ad = normalize(`${adTitle}\n${adText}`);
   const skills = normalize(data.skills.map((s) => s.name).join('\n'));
   const body = cvBodyText(data);
   const found = KNOWN.map(({ name, re }) => ({ name, at: ad.search(re), re })).filter((k) => k.at >= 0);
@@ -67,6 +97,11 @@ export const analyzeOffline = (data, adText) => {
       requirements.push({ name: s.name, importance: 'must', before: 'full', after: 'full' });
     }
   });
+  const field = fieldRequirement(data, adTitle);
+  if (field) requirements.unshift(field);
+  // Kdo má životopis česky, česky umí
+  requirements.filter((r) => r.name === 'Čeština' && /[ěřů]/i.test(rawCvText(data)))
+    .forEach((r) => { r.before = 'full'; r.after = 'full'; });
   const isRelevant = (s) => mentions(ad, s.name) || found.some((k) => k.re.test(normalize(s.name)));
   const order = data.skills.map((s, i) => i);
   const skillOrder = [...order.filter((i) => isRelevant(data.skills[i])), ...order.filter((i) => !isRelevant(data.skills[i]))];

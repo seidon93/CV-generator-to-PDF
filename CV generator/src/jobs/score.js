@@ -1,6 +1,6 @@
 // Hodnocení shody. Počítá ho aplikace z jednotlivých požadavků, takže je vidět, z čeho vzniklo.
 const POINTS = { full: 1, partial: 0.5, missing: 0 };
-const WEIGHTS = { must: 2, nice: 1 };
+const WEIGHTS = { key: 4, must: 2, nice: 1 }; // key = obor pozice
 
 /** requirements: [{ importance: 'must'|'nice', before, after }] → 0–100, nebo null bez požadavků */
 export const scoreOf = (requirements, when) => {
@@ -8,6 +8,9 @@ export const scoreOf = (requirements, when) => {
   if (!total) return null;
   return Math.round((requirements.reduce((sum, r) => sum + WEIGHTS[r.importance] * POINTS[r[when]], 0) / total) * 100);
 };
+
+/** Málo požadavků = známka je nejistá. */
+export const isThin = (requirements) => requirements.length > 0 && requirements.length < 3;
 
 /** Známka jako ve škole: 1 = výborná shoda, 5 = slabá. */
 export const gradeOf = (score) => {

@@ -5,6 +5,7 @@ import { scoreOf, gradeOf } from './score';
 import { analyzeOffline } from './keywords';
 import { buildChanges, applyTailoring, effectiveRequirements, cvForAI } from './tailor';
 import { portalLinks } from './portals';
+import { findJobs, rateJobs, parseListing } from './freeSearch';
 import { JOBS } from '../i18n-jobs';
 
 const cv = {
@@ -88,9 +89,67 @@ test('odkazy na portály', () => {
 test('všechny nové texty jsou přeložené do všech jazyků', () => {
   Object.entries(JOBS).forEach(([key, list]) => expect([key, list.filter(Boolean).length]).toEqual([key, 7]));
   const { ES } = require('../i18n-extra');
-  ['jobs/TailorDialog.js', 'jobs/JobSearchDialog.js', 'jobs/parts.js', 'ai/ApiKeyBox.js', 'App.js'].forEach((file) => {
+  ['jobs/freeSearch.js', 'jobs/TailorDialog.js', 'jobs/JobSearchDialog.js', 'jobs/parts.js', 'ai/ApiKeyBox.js', 'App.js'].forEach((file) => {
     const src = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
     const used = [...src.matchAll(/\b(?:t|setBusy|Error)\('([^']+)'/g)].map((m) => m[1]);
     expect({ file, missing: used.filter((k) => !JOBS[k] && !ES[k]) }).toEqual({ file, missing: [] });
   });
+});
+
+const CARD = (id, title) => `<article class="SearchResultCard"><h2><a data-link="jd-detail" href="https://www.jobs.cz/rpd/${id}/?searchId=x&amp;rps=233"> ${title} </a></h2><span class="Tag Tag--success">50 000 Kč</span>
+  <footer><ul><li class="SearchResultCard__footerItem"><svg></svg> ABC s.r.o. </li><li class="SearchResultCard__footerItem">Brno</li></ul></footer></article>`;
+
+test('výsledky z Jobs.cz a Profesia.sk', () => {
+  expect(parseListing('cz', CARD(1, 'Účetní') + CARD('x" onclick="', ''), 'https://www.jobs.cz/prace/')).toEqual([
+    { url: 'https://www.jobs.cz/rpd/1/', title: 'Účetní', company: 'ABC s.r.o.', location: 'Brno', note: '50 000 Kč', source: 'Jobs.cz' },
+  ]);
+  const row = `<ul><li class="list-row"><h2><a href="/praca/abc/O12?search_id=9"><span class='title'>Účtovník</span></a></h2><span class='employer'>ABC</span><span class='job-location'>Košice (Pozícia z domu)</span></li></ul>`;
+  expect(parseListing('sk', row, 'https://www.profesia.sk/praca/kosice/')[0]).toMatchObject({ url: 'https://www.profesia.sk/praca/abc/O12', title: 'Účtovník', company: 'ABC', location: 'Košice' });
+});
+
+test('hledání bez klíče: EURES a portál, region podle města, neznámá oblast', async () => {
+  const place = { properties: { countrycode: 'CZ', name: 'Brno', type: 'city' }, geometry: { coordinates: [16.6, 49.2] } };
+  const fetchJson = jest.fn(async (url, body) => {
+    if (url.includes('/api?q=')) return { ok: true, data: { features: url.includes('Brno') ? [place] : [{ ...place, properties: { countrycode: 'CZ', name: 'Jinde' } }] } };
+    if (url.includes('/id/nuts')) return { ok: true, data: [{ attributes: { nuts_id: 'CZ064' } }] };
+    return { ok: true, data: { jvs: body.keywords[0].keyword === 'react' ? [] : [
+      { id: 'a b=', title: 'Účetní, Účetní všeobecní', description: 'DPH, Excel, <a href="x">fakturace</a>', employer: { name: 'Obec' }, locationMap: { CZ: ['CZ064'] } },
+      { id: 'c', title: 'Řidič, Řidiči tahačů', description: 'Excel', employer: null, locationMap: null },
+    ] } };
+  });
+  const fetchJobAd = jest.fn(async (url) => (url.includes('/prace/') ? { ok: true, html: CARD(1, 'Mzdová účetní') } : { ok: false }));
+  window.cvDesktop = { fetchJobAd, fetchJson };
+  const jobs = await findJobs({ country: 'cz', keywords: 'účetní, react', area: 'Brno' });
+  expect(jobs.map((j) => j.title)).toEqual(['Mzdová účetní', 'Účetní', 'Řidič']);
+  expect(jobs[1]).toMatchObject({ url: 'https://europa.eu/eures/portal/jv-se/jv-details/a%20b%3D?lang=en', company: 'Obec', location: 'Jihomoravský kraj', text: 'DPH, Excel, fakturace' });
+  expect(fetchJson.mock.calls.filter(([, b]) => b).map(([, b]) => b.locationCodes[0])).toEqual(['cz064', 'cz064', 'cz06', 'cz0', 'cz']);
+  expect(fetchJobAd).toHaveBeenCalledWith(expect.stringContaining('/prace/brno/'), { followRedirects: false });
+  const rated = await rateJobs(cv, jobs);
+  expect(rated[0].requirements).toEqual([]);
+  expect(scoreOf(rated[1].requirements, 'after')).toBeGreaterThan(scoreOf(rated[2].requirements, 'after'));
+  expect(JSON.stringify([fetchJson.mock.calls, fetchJobAd.mock.calls])).not.toMatch(/Eva|Malá|ABC/);
+  await expect(findJobs({ country: 'cz', keywords: 'x', area: 'Nesmyslov' })).rejects.toThrow('oblast');
+  delete window.cvDesktop;
+});
+
+test('obor pozice rozhoduje víc než obecné dovednosti', () => {
+  const field = (title) => analyzeOffline(cv, 'Excel', title).requirements.find((r) => r.fixed);
+  expect(field('Accountant (m/f)').before).toBe('full');
+  expect(field('Store manager').before).toBe('missing');
+  expect(analyzeOffline(cv, 'Čeština podmínkou').requirements.find((r) => r.name === 'Čeština').before).toBe('full');
+  expect(scoreOf(analyzeOffline(cv, 'Excel', 'Store manager').requirements, 'after')).toBeLessThan(50);
+});
+
+test('EURES: širší region se zúží zpátky na zadané město', async () => {
+  const job = (id, code) => ({ id, title: `Job ${id}`, description: '', locationMap: { DE: [code] } });
+  window.cvDesktop = {
+    fetchJobAd: jest.fn(),
+    fetchJson: async (url, body) => {
+      if (url.includes('/api?q=')) return { ok: true, data: { features: [{ properties: { countrycode: 'DE', name: 'München' }, geometry: { coordinates: [11, 48] } }] } };
+      if (url.includes('/id/nuts')) return { ok: true, data: [{ attributes: { nuts_id: 'DE212' } }] };
+      return { ok: true, data: { jvs: body.locationCodes[0] === 'de2' ? [job('a', 'DE254'), job('b', 'DE212'), job('c', null), { ...job('d', null), description: 'Büro in München' }] : [] } };
+    },
+  };
+  expect((await findJobs({ country: 'de', keywords: 'x', area: 'München' })).map((j) => j.title)).toEqual(['Job b', 'Job d']);
+  delete window.cvDesktop;
 });

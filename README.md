@@ -30,7 +30,10 @@ Postaveno na **React 19**, **Tailwind CSS** a **Electron** (desktopová verze pr
   - Jméno, kontakty, školy, kurzy, firmy, pozice a data se nikdy nemění. Upravuje se jen titulek, profil, popisy práce a dovednosti.
   - Aplikace si nic nevymýšlí: chybějící požadavky ukáže a přidá jen ty, které sami zaškrtnete. Návrhy s čísly, která v životopisu nejsou, zahodí.
   - S API klíčem texty přepíše AI (životopis se odesílá bez jména, kontaktů a fotky). Bez klíče se jen porovnají známá klíčová slova a upraví dovednosti.
-- **Hledat práci**: zadáte klíčová slova a oblast. S API klíčem AI najde inzeráty na internetu a oznámkuje shodu teď a po úpravě; bez klíče otevřete hledání na portálech (Jobs.cz, LinkedIn, Indeed).
+- **Hledat práci**: zadáte klíčová slova, oblast a zemi a aplikace najde inzeráty a oznámkuje shodu teď a po úpravě. Funguje **bez API klíče a zdarma**.
+  - Hledá v [EURES](https://europa.eu/eures/), oficiálním portálu EU s nabídkami z celé EU, Norska, Islandu, Lichtenštejnska a Švýcarska. V Česku a na Slovensku přidá i výsledky z Jobs.cz a Profesia.sk, pokud je portál vydá.
+  - Životopis se při tom nikam neposílá, známky se počítají v počítači. Odesílají se jen hledaná slova a název místa.
+  - Volitelně umí hledat na celém internetu AI přes vlastní API klíč.
 - **Jazyk aplikace**: v horní liště je přepínač s vlaječkami (🇨🇿 CZ, 🇬🇧 GB, 🇺🇸 US, 🇸🇰 SK, 🇩🇪 DE, 🇵🇱 PL, 🇪🇸 ES, 🇮🇹 IT, 🇫🇷 FR). Podle zvoleného jazyka se přeloží celé rozhraní i nadpisy v náhledu a v PDF (např. *Adresa* → *Address*, *Současnost* → *Present*). Volba se zapamatuje.
 - **Uložení a načtení dat**: celý životopis jde uložit do souboru JSON a později ho načíst přes **Importovat** a pokračovat v úpravách.
 - **Funguje offline**: export do PDF nepotřebuje připojení k internetu.
@@ -94,9 +97,9 @@ Starý formát Wordu `.doc` podporovaný není, uložte ho jako `.docx` nebo PDF
 
 1. Klikněte na **Přizpůsobit**, vložte odkaz na inzerát a dejte **Porovnat a navrhnout úpravy**. Když se stránka načíst nedá (například vyžaduje přihlášení), zkopírujte text inzerátu do pole pod odkazem.
 2. Zaškrtněte chybějící požadavky, které opravdu umíte, projděte změny a klikněte na **Použít úpravy**. Vrátit se jde tlačítkem **Vrátit původní**.
-3. V okně **Hledat práci** zadejte klíčová slova a oblast. U nalezeného inzerátu klikněte na **Přizpůsobit** a životopis se upraví přímo pro něj.
+3. V okně **Hledat práci** zadejte klíčová slova (víc pozic oddělte čárkou), oblast a zemi. U nalezeného inzerátu klikněte na **Přizpůsobit** a životopis se upraví přímo pro něj.
 
-Režim s AI je placený z vašeho účtu Claude Console: platí se tokeny a u hledání i jednotlivá vyhledávání (10 USD za 1 000). Známka je odhad podle požadavků v inzerátu, ne záruka pozvání na pohovor. Načítání z odkazu bez AI funguje jen v desktopové verzi.
+Režim s AI je placený z vašeho účtu Claude Console: platí se tokeny a u hledání i jednotlivá vyhledávání (10 USD za 1 000). Známka je odhad podle požadavků v inzerátu, ne záruka pozvání na pohovor. Načítání z odkazu a hledání práce bez AI fungují jen v desktopové verzi.
 
 ## Testy
 

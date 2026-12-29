@@ -1,8 +1,7 @@
 // Odkazy na pracovní portály s předvyplněným hledáním (funguje i bez AI)
-import { normalize } from '../import/languages';
+import { areaSlug } from './freeSearch';
 
 const INDEED = { cs: 'cz', sk: 'sk', en: 'uk', us: 'www', de: 'de', pl: 'pl', es: 'es', it: 'it', fr: 'fr' };
-const slug = (s) => normalize(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export const portalLinks = (keywords, area, lang) => {
   const q = encodeURIComponent(keywords.trim());
@@ -11,6 +10,6 @@ export const portalLinks = (keywords, area, lang) => {
     { name: 'LinkedIn', url: `https://www.linkedin.com/jobs/search/?keywords=${q}&location=${l}` },
     { name: 'Indeed', url: `https://${INDEED[lang] || 'www'}.indeed.com/jobs?q=${q}&l=${l}` },
   ];
-  if (lang === 'cs') links.unshift({ name: 'Jobs.cz', url: `https://www.jobs.cz/prace/${area.trim() ? `${slug(area)}/` : ''}?q%5B%5D=${q}` });
+  if (lang === 'cs') links.unshift({ name: 'Jobs.cz', url: `https://www.jobs.cz/prace/${area.trim() ? `${areaSlug(area)}/` : ''}?q%5B%5D=${q}` });
   return links;
 };

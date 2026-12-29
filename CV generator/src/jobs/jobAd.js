@@ -29,6 +29,8 @@ const blockText = (root) => {
 
 const parseHtml = (html) => new DOMParser().parseFromString(html, 'text/html');
 
+export const htmlToText = (html) => blockText(parseHtml(html).body);
+
 const findPosting = (node) => {
   if (!node || typeof node !== 'object') return null;
   if (Array.isArray(node)) return node.map(findPosting).find(Boolean) || null;

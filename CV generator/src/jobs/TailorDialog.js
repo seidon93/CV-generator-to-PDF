@@ -8,10 +8,10 @@ import { Modal, Busy, Note, ScorePair, StatusIcon } from './parts';
 
 const toggle = (list, item) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
-export default function TailorDialog({ t, data, initialUrl = '', onClose, onApply }) {
+export default function TailorDialog({ t, data, initialUrl = '', initialAd = null, onClose, onApply }) {
   const [apiKey, setApiKey] = useApiKey();
-  const [url, setUrl] = useState(initialUrl);
-  const [adText, setAdText] = useState('');
+  const [url, setUrl] = useState(initialAd ? initialAd.url : initialUrl);
+  const [adText, setAdText] = useState(initialAd ? initialAd.text : '');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
@@ -31,7 +31,9 @@ export default function TailorDialog({ t, data, initialUrl = '', onClose, onAppl
     try {
       let ad = { title: '', company: '', text: pasted };
       if (pasted) {
-        if (pasted.length < MIN_AD_LENGTH) throw new Error('Text inzerátu je moc krátký. Vložte ho prosím celý.');
+        const isInitial = initialAd && pasted === initialAd.text.trim();
+        if (isInitial) ad = initialAd;
+        else if (pasted.length < MIN_AD_LENGTH) throw new Error('Text inzerátu je moc krátký. Vložte ho prosím celý.');
       } else {
         setBusy('Načítám inzerát…');
         ad = await loadJobAd(url, { apiKey });
@@ -43,7 +45,7 @@ export default function TailorDialog({ t, data, initialUrl = '', onClose, onAppl
         const { tailorWithAI } = await import('./aiJobs');
         plan = await tailorWithAI({ apiKey, data, adText: [ad.title, ad.company, ad.text].filter(Boolean).join('\n') });
       } else {
-        plan = analyzeOffline(data, `${ad.title}\n${ad.text}`);
+        plan = analyzeOffline(data, ad.text, ad.title);
       }
       if (!alive.current) return;
       const { changes, rejected } = buildChanges(data, plan);
@@ -82,7 +84,7 @@ export default function TailorDialog({ t, data, initialUrl = '', onClose, onAppl
     );
   } else {
     const requirements = effectiveRequirements(result.requirements, { anyAccepted: accepted.length > 0, confirmed });
-    const missing = result.requirements.filter((r) => r.after === 'missing');
+    const missing = result.requirements.filter((r) => r.after === 'missing' && !r.fixed);
     body = (
       <>
         {(result.ad.title || result.ad.company) && <div className="font-semibold text-gray-800">{[result.ad.title, result.ad.company].filter(Boolean).join(' – ')}</div>}

@@ -216,6 +216,7 @@ export default function App() {
   const [showGuides, setShowGuides] = useState(true); 
   const [showImport, setShowImport] = useState(false);
   const [tailorUrl, setTailorUrl] = useState(null); // null = okno je zavřené
+  const [tailorAd, setTailorAd] = useState(null); // inzerát z hledání, jehož text už máme
   const [showSearch, setShowSearch] = useState(false);
   const [jobSearch, setJobSearch] = useState({ keywords: '', area: '', jobs: null });
   const [beforeTailor, setBeforeTailor] = useState(loadBeforeTailor);
@@ -626,7 +627,7 @@ export default function App() {
           <button onClick={() => setShowSearch(true)} className="flex items-center space-x-1 px-3 py-2 bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-md text-sm transition-colors" title={t('Najít inzeráty podle klíčových slov a oblasti')}>
             <Search size={16} /> <span className="hidden sm:inline">{t('Hledat práci')}</span>
           </button>
-          <button onClick={() => setTailorUrl('')} className="flex items-center space-x-1 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-md text-sm font-medium transition-colors" title={t('Přizpůsobit životopis inzerátu')}>
+          <button onClick={() => { setTailorAd(null); setTailorUrl(''); }} className="flex items-center space-x-1 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-md text-sm font-medium transition-colors" title={t('Přizpůsobit životopis inzerátu')}>
             <Wand2 size={16} /> <span className="hidden sm:inline">{t('Přizpůsobit')}</span>
           </button>
           <button onClick={handleGeneratePDF} disabled={isGenerating} className={`flex items-center space-x-2 px-4 py-2 rounded-md text-sm font-medium transition-colors shadow-sm text-white ${isGenerating ? 'bg-blue-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'}`}>
@@ -638,10 +639,10 @@ export default function App() {
 
       {showImport && <ImportDialog t={t} onClose={() => setShowImport(false)} onApply={handleApplyImport} />}
       {showSearch && tailorUrl === null && (
-        <JobSearchDialog t={t} lang={lang} data={data} search={jobSearch} onSearchChange={setJobSearch} onClose={() => setShowSearch(false)} onTailor={setTailorUrl} />
+        <JobSearchDialog t={t} lang={lang} data={data} search={jobSearch} onSearchChange={setJobSearch} onClose={() => setShowSearch(false)} onTailor={(job) => { setTailorAd(job.text ? job : null); setTailorUrl(job.url); }} />
       )}
       {tailorUrl !== null && (
-        <TailorDialog t={t} data={data} initialUrl={tailorUrl} onClose={() => setTailorUrl(null)} onApply={handleApplyTailoring} />
+        <TailorDialog t={t} data={data} initialUrl={tailorUrl} initialAd={tailorAd} onClose={() => setTailorUrl(null)} onApply={handleApplyTailoring} />
       )}
       {beforeTailor && (
         <div className="bg-purple-50 border-b border-purple-200 text-purple-900 text-sm px-4 py-2 flex flex-wrap items-center gap-3">
